@@ -64,6 +64,8 @@ public class Vision extends WSubsystem {
     /** Hedef gruptan görünen tag'ler (ör. "30+33 (çift)") ve Limelight'ın gördüğü TÜM tag'ler */
     public String tagIds = "-";
     public String allTagIds = "-";
+    /** Son geçerli ve taze Limelight sonucu (VisionLocalizer MegaTag için kullanır). Yoksa null. */
+    public LLResult sonSonuc = null;
 
     /** Bu döngüde görülen TÜM AprilTag ID'leri (grup dışı olanlar dahil). */
     private final Set<Integer> visibleTagIds = new HashSet<>();
@@ -114,9 +116,11 @@ public class Vision extends WSubsystem {
                 || r.getPipelineIndex() != pipeline) {
             allTagIds = "-";
             visibleTagIds.clear();
+            sonSonuc = null;
             clear();
             return;
         }
+        sonSonuc = r;
 
         List<LLResultTypes.FiducialResult> fiducials = r.getFiducialResults();
         StringBuilder all = new StringBuilder();
@@ -318,6 +322,7 @@ public class Vision extends WSubsystem {
         clear();
         visibleTagIds.clear();
         allTagIds = "-";
+        sonSonuc = null;
         unlockGroup();
     }
 }

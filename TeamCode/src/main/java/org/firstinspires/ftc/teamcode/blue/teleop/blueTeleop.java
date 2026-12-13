@@ -9,7 +9,10 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
+import java.util.Locale;
+
 import org.firstinspires.ftc.teamcode.lib.BeslemeAyar;
+import org.firstinspires.ftc.teamcode.lib.OtonomTemel;
 import org.firstinspires.ftc.teamcode.lib.TimeDelayedBoolean;
 import org.firstinspires.ftc.teamcode.lib.Toggle;
 import org.firstinspires.ftc.teamcode.subsystems.Superstructure;
@@ -36,10 +39,13 @@ public class blueTeleop extends OpMode {
         Superstructure.init(hardwareMap);
         Superstructure.vision.setPipeline(1); // mavi
 
-        // BURAYA OTONOMDAN GELECEK POSE GİRİLECEK
-        follower.setPose(new Pose(0, 0, 0));
+        follower.setPose(OtonomTemel.sonPoz);
+        follower.update();
 
         Superstructure.reset();
+        Superstructure.kirmizi = false;
+        // Otonom bu açılışta koştuysa konum biliniyor; koşmadıysa vision konumu sıfırdan bulur.
+        Superstructure.localizer.baslat(OtonomTemel.otonomKonumuVar(), false);
         Superstructure.initLight(Light.Color.BLUE);
     }
 
@@ -95,6 +101,10 @@ public class blueTeleop extends OpMode {
 
         ManualDrive.driveOrHold(follower, powers);
         follower.update();
+        // Vision odometry: Pinpoint konumunu Limelight MegaTag ile düzelt
+        Superstructure.updateLocalization(follower);
+        // Vision açıyı da düzelttiyse field-centric sürüş yönü değişmesin
+        headingOffset += Superstructure.localizer.aciDuzeltmesiAl();
 
         Superstructure.updateLight();
         Superstructure.periodic();
@@ -110,6 +120,19 @@ public class blueTeleop extends OpMode {
         panels.debug("Motor gucu", Superstructure.flywheel.getPower());
         panels.debug("Batarya V", Superstructure.flywheel.getBatteryVoltage());
         panels.debug("Takviye", Superstructure.flywheel.isBoosting() ? 1 : 0);
+        Pose poz = follower.pose();
+        panels.debug("VO Pinpoint", String.format(Locale.US, "(%.1f, %.1f) %.0f°",
+                poz.x(), poz.y(), Math.toDegrees(poz.heading())));
+        panels.debug("VO durum", Superstructure.localizer.durum());
+        panels.debug("VO ölçüm", Superstructure.localizer.olcumOzet());
+        panels.debug("VO sayaç", Superstructure.localizer.sayacOzet());
+        panels.debug("VO tag'ler", Superstructure.localizer.tagOzet());
+        panels.debug("VO HIVE", Superstructure.localizer.hiveOzet());
+        panels.debug("Nişan kaynağı", Superstructure.nisanKaynagi);
+        double mesafe = Superstructure.hedefMesafesiIn();
+        panels.debug("Hedefe mesafe (in)", Double.isNaN(mesafe) ? "-" : String.format(Locale.US, "%.1f", mesafe));
+        panels.debug("Mesafe->RPM satırı", Double.isNaN(mesafe) ? "-"
+                : String.format(Locale.US, "{%.1f, %.0f},", mesafe, Superstructure.targetRPM()));
         panels.update(telemetry);
     }
 

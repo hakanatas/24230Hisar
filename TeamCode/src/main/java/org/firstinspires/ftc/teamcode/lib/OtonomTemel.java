@@ -34,6 +34,18 @@ public abstract class OtonomTemel extends LinearOpMode {
 
     /** Otonomda robotun son konumu (TeleOp başlangıcında kullanılır). */
     public static Pose sonPoz = new Pose(0, 0, 0);
+    /** Bir otonom sonPoz'u yazdı ve henüz bir TeleOp kullanmadı. */
+    private static boolean otonomKonumuTaze = false;
+
+    /**
+     * TeleOp init'te çağrılır: sonPoz bir otonomdan mı geliyor (vision odometry için konum güvenilir mi).
+     * Bir kez true döner, sonra false: ikinci TeleOp açılışında eski otonom konumuna güvenilmez.
+     */
+    public static boolean otonomKonumuVar() {
+        boolean taze = otonomKonumuTaze;
+        otonomKonumuTaze = false;
+        return taze;
+    }
 
     protected Follower follower;
 
@@ -108,11 +120,15 @@ public abstract class OtonomTemel extends LinearOpMode {
         follower.setPose(baslangicPozu());
         follower.update();
         sonPoz = baslangicPozu(); // önceki maçtan kalan konumu sil
+        otonomKonumuTaze = true;
 
         Superstructure.init(hardwareMap);
         Superstructure.vision.setPipeline(kirmiziIttifak() ? 0 : 1);
         Superstructure.reset();
         Superstructure.manualMode = false;
+        Superstructure.kirmizi = kirmiziIttifak();
+        // Vision odometry: başlangıç konumu biliniyor; otonomda sadece robot dururken düzeltilir
+        Superstructure.localizer.baslat(true, true);
         Light.Color ittifakRengi = kirmiziIttifak() ? Light.Color.RED : Light.Color.BLUE;
         Superstructure.initLight(ittifakRengi);
 
@@ -488,6 +504,7 @@ public abstract class OtonomTemel extends LinearOpMode {
     /** Her döngünün sonunda: sürüşü ve mekanizmaları güncelle, telemetri gönder. */
     private void donguSonu() {
         follower.update();
+        Superstructure.updateLocalization(follower); // vision odometry (dururken düzeltir)
         sonPoz = follower.pose(); // TeleOp için konumu sürekli kaydet
         Superstructure.updateLight();
         Superstructure.periodic();
@@ -497,6 +514,8 @@ public abstract class OtonomTemel extends LinearOpMode {
         telemetry.addData("y", follower.pose().y());
         telemetry.addData("açı", Math.toDegrees(follower.pose().heading()));
         telemetry.addData("hedef görülüyor", Superstructure.vision.tv);
+        telemetry.addData("VO", Superstructure.localizer.durum());
+        telemetry.addData("VO ölçüm", Superstructure.localizer.olcumOzet());
         telemetry.addData("kilitli", Superstructure.isLocked());
         telemetry.addData("RPM", Superstructure.flywheel.getShooterRPM());
         telemetry.update();

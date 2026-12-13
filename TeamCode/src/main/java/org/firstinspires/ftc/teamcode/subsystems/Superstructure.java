@@ -2,9 +2,12 @@ package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.arcrobotics.ftclib.controller.PIDController;
 import com.bylazar.configurables.annotations.Configurable;
+import com.pedropathing.follower.Follower;
+import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.teamcode.auto.Sepet;
 import org.firstinspires.ftc.teamcode.lib.Debouncer;
 import org.firstinspires.ftc.teamcode.lib.Util;
 import org.firstinspires.ftc.teamcode.lib.math.InterpolatingDouble;
@@ -15,6 +18,7 @@ import org.firstinspires.ftc.teamcode.subsystems.intake.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.gate.Gate;
 import org.firstinspires.ftc.teamcode.subsystems.light.Light;
 import org.firstinspires.ftc.teamcode.subsystems.vision.Vision;
+import org.firstinspires.ftc.teamcode.subsystems.vision.VisionLocalizer;
 
 /*
  * Yarışma projesinin (Robot-Code-2027-FTC24230-Hisar, 5 Aralık) Superstructure'ı temel alındı.
@@ -32,6 +36,21 @@ public class Superstructure {
     public static final Intake intake = new Intake();
     public static final Light light = new Light();
     public static final Vision vision = new Vision();
+    /** Vision odometry: Pinpoint + Limelight MegaTag2. updateLocalization(follower) ile güncellenir. */
+    public static final VisionLocalizer localizer = new VisionLocalizer();
+
+    // ---------------- VISION ODOMETRY ile nişan / devir ----------------
+    /** Kırmızı ittifak mı (sepet noktası seçimi). TeleOp / otonom init'te ayarlanır. */
+    public static boolean kirmizi = true;
+    /** true: tag görünmüyorsa robot konumundan, ittifakın yukarıdaki CELL'ine döner. */
+    public static boolean KONUMLA_NISAN = false;
+    /** true: tag görünmese de konuma göre hizalıysa atışa izin verilir. */
+    public static boolean KONUMLA_ATIS_IZNI = true;
+    /** true: RPM, konumdan hesaplanan sepete mesafeye göre (Constant.kRPMByDistanceMap). */
+    public static boolean MESAFEYLE_RPM = false;
+    private static Pose robotPoz = null;
+    /** Telemetri: nişan hangi kaynaktan ("tag", "konum", "-"). */
+    public static String nisanKaynagi = "-";
 
     /** manualMode'da (veya RPM tablosu kullanılmadığında) atış hızı. */
     public static double RPM = 1760.0; // kV düzeltmesi: eski 1700 ile aynı gerçek hız
@@ -156,15 +175,80 @@ public class Superstructure {
     //                              ATIŞ
     // =====================================================================
 
-    /** Atış hızı: manualMode'da RPM, değilse Limelight ty'sine göre RPM tablosu (Constant.kRPMMap). */
+    /**
+     * Atış hızı: manualMode'da RPM. MESAFEYLE_RPM açık, konum güvenilir ve mesafe tablosu doluysa sepete
+     * mesafeye göre; değilse Limelight ty'sine göre RPM tablosu (Constant.kRPMMap).
+     */
     public static double targetRPM() {
         if (manualMode) return RPM;
+        double mesafe = hedefMesafesiIn();
+        if (MESAFEYLE_RPM && !Double.isNaN(mesafe) && Constant.ShootingParams.mesafeTablosuVar()) {
+            return Constant.ShootingParams.kRPMByDistanceMap.getInterpolated(new InterpolatingDouble(mesafe)).value;
+        }
         return Constant.ShootingParams.kRPMMap.getInterpolated(new InterpolatingDouble(vision.ty)).value;
     }
 
-    /** Yarışma TeleOp'ları ve OtonomTemel.atisYap: Limelight ile nişan (aimTurn) + kilitlenince at. */
+    /** Her döngüde follower.update()'ten SONRA çağır: vision odometry + nişan için robot konumu. */
+    public static void updateLocalization(Follower follower) {
+        localizer.update(follower, vision);
+        robotPoz = follower.pose();
+    }
+
+    /**
+     * Atış hedefi (x, y): ittifakın şu an YUKARIDAKİ CELL'inin tag satırı ortası (vision odometry
+     * tag yüksekliğinden anlar). Bilinmiyorsa Sepet.java noktası (kalibre ise), o da yoksa null.
+     */
+    public static double[] hedefNokta() {
+        double[] h = localizer.hedefNokta(kirmizi);
+        if (h != null) return h;
+        if (!Sepet.kalibreMi(kirmizi)) return null;
+        return new double[] {kirmizi ? Sepet.RED_X : Sepet.BLUE_X, kirmizi ? Sepet.RED_Y : Sepet.BLUE_Y};
+    }
+
+    /** Konum güvenilir ve hedef biliniyorsa robot merkezinden hedefe yatay mesafe (inç), değilse NaN. */
+    public static double hedefMesafesiIn() {
+        if (robotPoz == null || !localizer.konumGuvenilir()) return Double.NaN;
+        double[] h = hedefNokta();
+        if (h == null) return Double.NaN;
+        return Math.hypot(h[0] - robotPoz.x(), h[1] - robotPoz.y());
+    }
+
+    /**
+     * Konuma göre hedefin "tx" karşılığı (derece, + = hedef sağda). Kullanılamıyorsa NaN.
+     * Limelight tx ile aynı işarette, böylece aynı P-nişan kullanılır.
+     */
+    public static double konumTx() {
+        if (robotPoz == null || !localizer.konumGuvenilir()) return Double.NaN;
+        double[] h = hedefNokta();
+        if (h == null) return Double.NaN;
+        double hedefAci = Math.atan2(h[1] - robotPoz.y(), h[0] - robotPoz.x())
+                - Math.toRadians(Sepet.AIM_OFFSET_DEG);
+        double hata = hedefAci - robotPoz.heading();
+        while (hata > Math.PI) hata -= 2 * Math.PI;
+        while (hata < -Math.PI) hata += 2 * Math.PI;
+        return -Math.toDegrees(hata);
+    }
+
+    /** Nişan hatası: tag görünüyorsa Limelight tx, görünmüyorsa (KONUMLA_NISAN) konumdan. Yoksa NaN. */
+    private static double nisanTx() {
+        if (vision.tv) {
+            nisanKaynagi = "tag";
+            return vision.tx;
+        }
+        if (KONUMLA_NISAN) {
+            double t = konumTx();
+            if (!Double.isNaN(t)) {
+                nisanKaynagi = "konum";
+                return t;
+            }
+        }
+        nisanKaynagi = "-";
+        return Double.NaN;
+    }
+
+    /** Yarışma TeleOp'ları ve OtonomTemel.atisYap: Limelight / konum ile nişan (aimTurn) + kilitlenince at. */
     public static void setShootSystem() {
-        aiming = vision.tv;
+        aiming = !Double.isNaN(nisanTx());
         aimTurn = getAimTurn();
         shoot(targetRPM(), manualMode || isLocked());
     }
@@ -269,21 +353,25 @@ public class Superstructure {
     }
 
     public static double getAimTurn() {
-        if (!vision.tv) {
+        double tx = nisanTx();
+        if (Double.isNaN(tx)) {
             visionpid.reset();
             return 0.0;
         }
-        if (Util.epsilonEquals(vision.tx, 0.0, AIM_STOP_TOL_DEG)) {
+        if (Util.epsilonEquals(tx, 0.0, AIM_STOP_TOL_DEG)) {
             return 0.0;
         }
         visionpid.setPID(AIM_KP, 0, 0);
-        double turn = visionpid.calculate(vision.tx, 0.0);   // = -kP * tx
-        turn += -AIM_KS * Math.signum(vision.tx);
+        double turn = visionpid.calculate(tx, 0.0);   // = -kP * tx
+        turn += -AIM_KS * Math.signum(tx);
         return Math.max(-AIM_MAX_TURN, Math.min(AIM_MAX_TURN, turn));
     }
 
     public static boolean isLocked() {
-        return readyDebouncer.calculate(vision.tv && Util.epsilonEquals(vision.tx, 0.0, AIM_STOP_TOL_DEG));
+        double tx = nisanTx();
+        boolean kaynakTamam = vision.tv || KONUMLA_ATIS_IZNI;
+        return readyDebouncer.calculate(!Double.isNaN(tx) && kaynakTamam
+                && Util.epsilonEquals(tx, 0.0, AIM_STOP_TOL_DEG));
     }
 
     // =====================================================================
