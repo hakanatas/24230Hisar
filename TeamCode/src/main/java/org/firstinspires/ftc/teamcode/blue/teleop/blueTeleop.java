@@ -41,6 +41,10 @@ public class blueTeleop extends OpMode {
 
         follower.setPose(OtonomTemel.sonPoz);
         follower.update();
+        // Sürüş eskisi gibi kalsın: önceden Pose(0,0,0) ile başlıyordu, yani "ileri" = robotun
+        // TeleOp açılışındaki yönü. Konum artık otonomdan geliyor; sürüş yönünü bu ofsetle koruyoruz.
+        // (Ofset olmasa mavi sürücüde ileri/geri ters dönebilirdi.)
+        headingOffset = OtonomTemel.sonPoz.heading();
 
         Superstructure.reset();
         Superstructure.kirmizi = false;
@@ -101,7 +105,7 @@ public class blueTeleop extends OpMode {
 
         ManualDrive.driveOrHold(follower, powers);
         follower.update();
-        // Vision odometry: Pinpoint konumunu Limelight MegaTag ile düzelt
+        // Vision odometry: Pinpoint konumunu HIVE tag ölçümüyle düzelt
         Superstructure.updateLocalization(follower);
         // Vision açıyı da düzelttiyse field-centric sürüş yönü değişmesin
         headingOffset += Superstructure.localizer.aciDuzeltmesiAl();

@@ -64,7 +64,7 @@ public class Vision extends WSubsystem {
     /** Hedef gruptan görünen tag'ler (ör. "30+33 (çift)") ve Limelight'ın gördüğü TÜM tag'ler */
     public String tagIds = "-";
     public String allTagIds = "-";
-    /** Son geçerli ve taze Limelight sonucu (VisionLocalizer MegaTag için kullanır). Yoksa null. */
+    /** Son geçerli ve taze Limelight sonucu (VisionLocalizer tag ölçümü için kullanır). Yoksa null. */
     public LLResult sonSonuc = null;
 
     /** Bu döngüde görülen TÜM AprilTag ID'leri (grup dışı olanlar dahil). */

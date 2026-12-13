@@ -108,7 +108,7 @@ public class redTeleop extends OpMode {
 
         ManualDrive.driveOrHold(follower, powers);
         follower.update();
-        // Vision odometry: Pinpoint konumunu Limelight MegaTag ile düzelt
+        // Vision odometry: Pinpoint konumunu HIVE tag ölçümüyle düzelt
         Superstructure.updateLocalization(follower);
         // Vision açıyı da düzelttiyse field-centric sürüş yönü değişmesin
         headingOffset += Superstructure.localizer.aciDuzeltmesiAl();

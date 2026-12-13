@@ -36,7 +36,7 @@ public class Superstructure {
     public static final Intake intake = new Intake();
     public static final Light light = new Light();
     public static final Vision vision = new Vision();
-    /** Vision odometry: Pinpoint + Limelight MegaTag2. updateLocalization(follower) ile güncellenir. */
+    /** Vision odometry: Pinpoint + HIVE AprilTag ölçümü. updateLocalization(follower) ile güncellenir. */
     public static final VisionLocalizer localizer = new VisionLocalizer();
 
     // ---------------- VISION ODOMETRY ile nişan / devir ----------------

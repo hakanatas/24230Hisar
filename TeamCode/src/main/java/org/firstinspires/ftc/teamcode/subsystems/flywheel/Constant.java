@@ -23,7 +23,7 @@ public class Constant   {
 
         /*
          * MESAFE -> RPM (vision odometry). {robot merkezinden sepete mesafe (inç), RPM}
-         * Limelight ty'si ışıktan dolayı oynayınca bile mesafe Pinpoint+MegaTag konumundan gelir, kararlı kalır.
+         * Limelight ty'si ışıktan dolayı oynayınca bile mesafe Pinpoint + vision odometry konumundan gelir, kararlı kalır.
          * Doldurmak için: TeleOp'ta manualMode (X'e 2 sn bas), Panels'ten Superstructure.RPM'i ayarla,
          * her mesafede isabet eden RPM'i Panels'teki "Mesafe->RPM satırı"ndan buraya kopyala.
          * En az 2 satır olmalı; boşken ty tablosu kullanılır.

@@ -191,7 +191,7 @@ public class VisionLocalizer {
         kaydet(now, p.x(), p.y(), p.heading());
 
         LLResult r = vision.sonSonuc;
-        if (r == null) { durum = "tag yok"; tagSayisi = 0; return; }
+        if (r == null) { durum = "tag yok"; tagSayisi = 0; tagOzet = "-"; return; }
         if (r.getTimestamp() == lastFrameTimestamp) return; // aynı kare
         lastFrameTimestamp = r.getTimestamp();
         long cekim = r.getControlHubTimeStamp()
