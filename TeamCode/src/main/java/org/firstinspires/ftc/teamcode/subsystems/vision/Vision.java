@@ -55,6 +55,17 @@ public class Vision extends WSubsystem {
     public double ty = 0.0;
     /** Kameradan grubun ortasına mesafe (cm). 0: Limelight 3D veri vermiyor */
     public double distanceCm = 0.0;
+
+    /** 16 Ara: ty'den mesafe (cm) = MESAFE_SABIT + MESAFE_EGIM * ty. Sahada ortalanmış robotla ölçüldü:
+     *  ty 1.2 -> 150, ty 1.7 -> 152, ty -1 -> 160, ty -3 -> 170 cm (doğrusal uyum, ±2 cm).
+     *  Atış alanımız 140-180 cm; bu aralığın dışında güvenilmez. */
+    public static double MESAFE_SABIT = 156.9;
+    public static double MESAFE_EGIM = -4.12;
+
+    /** ty'den hesaplanan hedef mesafesi (cm). Tag görünmüyorsa 0. */
+    public double tyMesafeCm() {
+        return tv ? MESAFE_SABIT + MESAFE_EGIM * ty : 0.0;
+    }
     /** Bu döngüde Limelight'tan YENİ bir görüntü geldi mi (aynı kare iki kez işlenmesin). */
     public boolean newFrame = false;
     /** Görüntünün çekildiği an (Control Hub saati, ms). Hedef kilidi gecikmeyi bununla telafi eder. */
@@ -282,6 +293,11 @@ public class Vision extends WSubsystem {
             if (visibleTagIds.contains(id)) return true;
         }
         return false;
+    }
+
+    /** 17 Ara: Limelight HERHANGİ bir AprilTag görüyor mu (ID fark etmez)? */
+    public boolean seesAnyTag() {
+        return !visibleTagIds.isEmpty();
     }
 
     /** Verilen ID'lerin hepsi aynı anda görülüyor mu? */

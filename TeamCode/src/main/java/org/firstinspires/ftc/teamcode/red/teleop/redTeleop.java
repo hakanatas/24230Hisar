@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.red.teleop;
 
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import com.bylazar.telemetry.PanelsTelemetry;
 import com.bylazar.telemetry.TelemetryManager;
 import com.pedropathing.drivetrain.DrivePowers;
@@ -30,23 +31,36 @@ public class redTeleop extends OpMode {
     //public Toggle intakeArmTrigger =new Toggle(false);
     private boolean lastArmCombo = false;
 
+    /**
+     * 17 Ara: Kırmızı ittifak ise true. blueTeleop bu sınıfı kullanır ve sadece bunu false yapar
+     * (otonomlardaki kirmiziIttifak() gibi): Limelight pipeline 1 (mavi tag'ler) ve mavi ışık. Başka fark yok,
+     * redTeleop'ta yapılan her değişiklik blueTeleop'a da otomatik gelir.
+     */
+    protected boolean kirmiziIttifak() {
+        return true;
+    }
+
+    private Light.Color ittifakRengi() {
+        return kirmiziIttifak() ? Light.Color.RED : Light.Color.BLUE;
+    }
+
     @Override
     public void init() {
         panels = PanelsTelemetry.INSTANCE.getTelemetry();
         follower = Constants.create(hardwareMap);
         Superstructure.init(hardwareMap);
-        Superstructure.vision.setPipeline(0); // kırmızı
+        Superstructure.vision.setPipeline(kirmiziIttifak() ? 0 : 1); // kırmızı = 0, mavi = 1 (otonomlarla aynı)
 
         follower.setPose(OtonomTemel.sonPoz);
         follower.update();
 
-        Superstructure.initLight(Light.Color.RED);
+        Superstructure.initLight(ittifakRengi());
         Superstructure.reset();
     }
 
     @Override
     public void init_loop() {
-        Superstructure.initLight(Light.Color.RED);
+        Superstructure.initLight(ittifakRengi());
     }
 
     @Override
@@ -108,16 +122,27 @@ public class redTeleop extends OpMode {
         Superstructure.periodic();
         Superstructure.write();
 
-        panels.debug("Besleme", BeslemeAyar.ozet());
-        panels.debug("tv", Superstructure.vision.tv);
-        panels.debug("tx", Superstructure.vision.tx);
-        panels.debug("aimTurn", Superstructure.aimTurn);
-        panels.debug("locked", Superstructure.isLocked());
-        panels.debug("RPM", Superstructure.flywheel.getShooterRPM());
-        panels.debug("Kapi bekleme (sn)", Superstructure.getSonBeklemeSn());
-        panels.debug("Motor gucu", Superstructure.flywheel.getPower());
-        panels.debug("Batarya V", Superstructure.flywheel.getBatteryVoltage());
-        panels.debug("Takviye", Superstructure.flywheel.isBoosting() ? 1 : 0);
+        // 16 Ara: robotun dönüş açısı (derece). Saha açısı = Pedro pozu, Sürücü açısı = sıfırlamadan (headingOffset) beri
+
+        panels.addData("Aci (deg)", String.format("%.1f", Math.toDegrees(follower.pose().heading())));
+
+        panels.addData("Surucu aci (deg)", String.format("%.1f", Math.toDegrees(AngleUnit.normalizeRadians(follower.pose().heading() - headingOffset))));
+
+        panels.addData("Besleme", BeslemeAyar.ozet());
+        panels.addData("tv", Superstructure.vision.tv);
+        panels.addData("tx", Superstructure.vision.tx);
+        panels.addData("ty", Superstructure.vision.ty); // 16 Ara: RPM tablosu bu değere göre seçiliyor
+        panels.addData("Mesafe (cm)", Superstructure.vision.tyMesafeCm()); // 16 Ara: ty'den hesaplanan (Vision.MESAFE_*), 0 = tag yok
+        panels.addData("aimTurn", Superstructure.aimTurn);
+        panels.addData("locked", Superstructure.isLocked());
+        panels.addData("RPM", Superstructure.flywheel.getShooterRPM());
+        panels.addData("Hedef RPM", Superstructure.flywheel.getTarget());
+        panels.addData("Kapi bekleme (sn)", Superstructure.getSonBeklemeSn());
+        panels.addData("Kapi acik", Superstructure.isGateReleased() ? 1 : 0);
+        panels.addData("Kilitsiz acti", Superstructure.isSonKilitsizAcma() ? 1 : 0);
+        panels.addData("Motor gucu", Superstructure.flywheel.getPower());
+        panels.addData("Batarya V", Superstructure.flywheel.getBatteryVoltage());
+        panels.addData("Takviye", Superstructure.flywheel.isBoosting() ? 1 : 0);
         panels.update(telemetry);
     }
 

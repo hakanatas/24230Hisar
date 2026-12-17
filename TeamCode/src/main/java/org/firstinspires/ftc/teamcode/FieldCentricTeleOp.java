@@ -170,7 +170,7 @@ public abstract class FieldCentricTeleOp extends LinearOpMode {
             telemetry.addData("Dönüş gücü", "%.2f", turn);
             telemetry.addData("Flywheel hedef / gerçek", "%.0f / %.0f",
                     Superstructure.flywheel.getTarget(), Superstructure.flywheel.getShooterRPM());
-            telemetry.addData("Besleme (2. kol D-pad)", BeslemeAyar.ozet());
+            telemetry.addData("Atış ayarı (2. kol)", BeslemeAyar.ozet());
             telemetry.addData("Kapı açık", Superstructure.gate.isOpen());
             telemetry.addData("Kapı bekleme (sn)", "%.2f", Superstructure.getSonBeklemeSn());
             telemetry.addData("x / y (in)", "%.1f / %.1f", follower.pose().x(), follower.pose().y());
@@ -178,12 +178,12 @@ public abstract class FieldCentricTeleOp extends LinearOpMode {
             telemetry.addData("sürücü heading (deg)", "%.1f", Math.toDegrees(theta));
             telemetry.addData("yavaş mod", scale < 1.0);
 
-            panels.debug("Controller hedef", Superstructure.flywheel.getTarget());
-            panels.debug("Gerçek RPM", Superstructure.flywheel.getShooterRPM());
-            panels.debug("Motor gucu", Superstructure.flywheel.getPower());
-            panels.debug("Batarya V", Superstructure.flywheel.getBatteryVoltage());
-            panels.debug("Takviye", Superstructure.flywheel.isBoosting() ? 1 : 0);
-            panels.debug("tx", Superstructure.vision.tx);
+            panels.addData("Controller hedef", Superstructure.flywheel.getTarget());
+            panels.addData("Gerçek RPM", Superstructure.flywheel.getShooterRPM());
+            panels.addData("Motor gucu", Superstructure.flywheel.getPower());
+            panels.addData("Batarya V", Superstructure.flywheel.getBatteryVoltage());
+            panels.addData("Takviye", Superstructure.flywheel.isBoosting() ? 1 : 0);
+            panels.addData("tx", Superstructure.vision.tx);
             panels.update(telemetry);
         }
 

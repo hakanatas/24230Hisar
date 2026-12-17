@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Otonom simülatörü</title>
+<meta name="claude:search" content="FTC BIOBUZZ sahası için otonom simülatörü. Java otonom kodunu yapıştırınca robotun yolunu saha haritasında canlandırır, her adımda ne yaptığını ve ne kadar sürdüğünü listeler. Tag görünme zamanları değiştirilerek if/else dalları denenebilir. Pedro Pathing görselleştiricisine benzer bir yol planlama ve zaman çizelgesi aracı.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#111317;--pn:#1a1d23;--pn2:#22262e;--ln:#2e333c;--ink:#eef1f5;--mu:#a3abb8;--red:#ff3b47;--blu:#3d7bff;--y:#ffd23f;--g:#3ddc84;--v:#b48cff;--dr:#d7dde6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,4vw,46px)}
+h2{font-size:22px;margin-bottom:12px}
+.band{padding-block:clamp(16px,2.4vw,28px);padding-left:max(3vw,16px);padding-right:max(3vw,16px)}
+.wrap{max-width:1320px;margin:0 auto}
+header{background:#0b0c0f;border-bottom:3px solid var(--red)}
+header .wrap{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:end;justify-content:space-between}
+header p{margin:6px 0 0;color:var(--mu)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+select,button,textarea,input{font:inherit;color:inherit}
+select,button{min-height:44px;border-radius:10px;border:1px solid var(--ln);background:var(--pn2);padding:0 14px;font-size:16px;cursor:pointer}
+button:hover,select:hover{border-color:#4a515d}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+button.pri{background:var(--y);color:#1b1600;border-color:var(--y);font-weight:600}
+button.on{background:#3a3f49;border-color:#6b7280}
+label.sw{display:flex;gap:8px;align-items:center;color:var(--mu);cursor:pointer;min-height:44px}
+label.sw input{width:20px;height:20px;accent-color:var(--y)}
+.stage{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:920px){.stage{grid-template-columns:minmax(0,1fr)}}
+.field{background:#0b0c0f;border-radius:16px;padding:10px;border:1px solid var(--ln)}
+svg#f{display:block;width:100%;height:auto;aspect-ratio:1}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.clock{font-family:"Barlow Semi Condensed",sans-serif;font-weight:700;font-size:34px;line-height:1;min-width:150px;font-variant-numeric:tabular-nums}
+.clock small{font-size:16px;color:var(--mu);font-weight:500}
+input[type=range]{accent-color:var(--y);height:44px;flex:1 1 160px}
+.tl{position:relative;height:34px;margin-top:10px;background:var(--pn);border-radius:8px;overflow:hidden;cursor:pointer;border:1px solid var(--ln)}
+.tl i{position:absolute;top:4px;bottom:4px;border-radius:4px;opacity:.9}
+.tl b{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 0 1px #000}
+.tk{position:relative;height:18px;font-size:13px;color:var(--mu)}
+.tk span{position:absolute;transform:translateX(-50%)}
+.lg{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px;font-size:14px;color:var(--mu)}
+.lg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}
+.side{display:flex;flex-direction:column;gap:14px}
+.now{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:14px 16px;border-left:0}
+.now .k{font-size:14px;color:var(--mu)}
+.now .t{font-family:"Barlow Semi Condensed",sans-serif;font-size:26px;font-weight:700;line-height:1.1;margin:2px 0 4px}
+.now .d{color:var(--dr)}
+.mets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.mets div{background:var(--pn);border-radius:12px;padding:10px 12px}
+.mets b{display:block;font-family:"Barlow Semi Condensed",sans-serif;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}
+.mets span{font-size:13px;color:var(--mu)}
+@media(max-width:480px){.mets{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ol#st{list-style:none;margin:0;padding:0;background:var(--pn);border-radius:14px;border:1px solid var(--ln);max-height:560px;overflow:auto}
+ol#st li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;padding:9px 14px 9px calc(14px + var(--d,0)*18px);border-bottom:1px solid var(--ln);cursor:pointer;align-items:start}
+ol#st li:hover{background:#20242b}
+ol#st li.on{background:#2b2a1d;box-shadow:inset 3px 0 0 var(--y)}
+ol#st li.kr{cursor:default;color:var(--mu);font-size:14px;padding-block:6px}
+ol#st li.sk{color:#6f7682;font-size:14px;cursor:default;padding-block:6px}
+ol#st li.end{color:var(--red);cursor:default}
+.n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:600;background:var(--c,#444);color:#111}
+.kr .n,.sk .n,.end .n{background:none;color:inherit;font-size:16px}
+ol#st b{font-weight:600}
+ol#st small{display:block;color:var(--mu);font-size:14px;line-height:1.35}
+ol#st time{font-size:13px;color:var(--mu);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:999px;margin-left:6px;vertical-align:1px}
+.ok{background:#173b27;color:#7ef0ad}.no{background:#45191c;color:#ff9aa1}.wa{background:#3d3412;color:#ffe07a}
+.lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:920px){.lower{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:16px}
+.box p{margin:0 0 12px;color:var(--mu)}
+.grp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--ln)}
+.grp .nm{font-weight:600}.grp .nm i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px;background:var(--c)}
+.grp .row{grid-column:1/-1;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.grp output{font-variant-numeric:tabular-nums;min-width:62px;text-align:right;font-weight:600}
+ul#wr{margin:0;padding:0;list-style:none}
+ul#wr li{padding:10px 12px;border-radius:10px;background:#2a2412;color:#ffe9a6;margin-bottom:8px;font-size:15px}
+ul#wr li.bad{background:#3a1619;color:#ffc2c6}
+ul#wr li.fine{background:#15301f;color:#a8f3c6}
+textarea{width:100%;min-height:380px;background:#0b0c0f;border:1px solid var(--ln);border-radius:12px;padding:14px;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dfe5ee;resize:vertical;tab-size:4}
+.cbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px;justify-content:space-between}
+#msg{color:var(--mu);font-size:14px}
+.note{font-size:13px;color:var(--mu);margin-top:8px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div><h1>Otonom simülatörü</h1><p>BIOBUZZ sahası · kodu yapıştır, robotun her adımda ne yaptığını izle</p></div>
+  <div class="ctl">
+    <select id="pre" aria-label="Otonom seç"><option value="p1">bekleRedUcuncuTip</option><option value="p2">bekleRedGardenAlAt</option><option value="own">Kendi kodum</option></select>
+    <label class="sw"><input type="checkbox" id="mir"> Saha resmi gibi aynala</label>
+  </div>
+</div></header>
+
+<main class="band"><div class="wrap stage">
+  <div>
+    <div class="field"><svg id="f" viewBox="-10 -10 164 164" role="img" aria-label="Saha haritası ve robotun yolu"></svg></div>
+    <div class="bar">
+      <button id="pl" class="pri" aria-label="Oynat">Oynat</button>
+      <button id="rs" aria-label="Başa sar">Başa sar</button>
+      <div class="clock" id="ck">0.0 <small>/ 30 sn</small></div>
+      <div class="ctl" id="sp"><button data-s="0.5">0.5×</button><button data-s="1" class="on">1×</button><button data-s="2">2×</button><button data-s="4">4×</button></div>
+    </div>
+    <input type="range" id="sc" min="0" max="30" step="0.05" value="0" aria-label="Zaman">
+    <div class="tl" id="tl"><b id="cur"></b></div>
+    <div class="tk" id="tk"></div>
+    <div class="lg"><span style="--c:var(--dr)">sürüş</span><span style="--c:var(--y)">atış</span><span style="--c:var(--g)">intake</span><span style="--c:var(--v)">tag bekleme</span><span style="--c:#7d8796">bekle / kol</span></div>
+  </div>
+  <div class="side">
+    <div class="now"><div class="k" id="nk">Başlangıç</div><div class="t" id="nt">Robot hazır</div><div class="d" id="nd"></div></div>
+    <div class="mets"><div><b id="m1">–</b><span>bitiş</span></div><div><b id="m2">–</b><span>boş süre</span></div><div><b id="m3">–</b><span>atış</span></div><div><b id="m4">–</b><span>yol</span></div></div>
+    <ol id="st"></ol>
+  </div>
+</div></main>
+
+<section class="band"><div class="wrap lower">
+  <div class="box">
+    <h2>HIVE ne zaman devrilir?</h2>
+    <p>Her hücrenin tag'i maçın kaçıncı saniyesinde görünür oluyor? <code>tagBekle</code> ve <code>seesTag</code> buna göre sonuç verir; if/else dallarını buradan dene.</p>
+    <div id="gs"></div>
+  </div>
+  <div class="box">
+    <h2>Uyarılar</h2>
+    <ul id="wr"></ul>
+    <div class="note">Süreler tahmindir: sürüş ≈ 55 in/sn × hız, dönüş ≈ 200 °/sn × hız. Robot 18×18 inç kabul edildi.</div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <div class="cbar"><h2 style="margin:0">Otonom kodu</h2><div class="ctl"><span id="msg"></span><button id="go" class="pri">Kodu çalıştır</button></div></div>
+  <textarea id="code" spellcheck="false" aria-label="Java otonom kodu"></textarea>
+  <div class="note">Tüm sınıfı ya da sadece <code>otonom()</code> içini yapıştırabilirsin. Desteklenenler: konumaGit, ileriGit, geriGit, sagaKay, solaKay, solaDon, sagaDon, aciyaDon, topFirlat, atisYap, kolIndir, kolKaldir, intakeBaslat, intakeDurdur, intakeTersCevir, toplayarakIleriGit, bekle, tagBekle, .timeout(), .hiz(), if / else, ulastiMi(), gecenSure(), seesTag().</div>
+</div></section>
+
+<script type="text/plain" id="p1">package org.firstinspires.ftc.teamcode.red.autonomous;
+
+import com.pedropathing.math.Pose;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+
+import org.firstinspires.ftc.teamcode.lib.OtonomTemel;
+import org.firstinspires.ftc.teamcode.subsystems.Superstructure;
+
+@Autonomous(name = "bekleRedUcuncuTip", group = "Autonomous")
+public class bekleRedUcuncuTip extends OtonomTemel {
+
+    // topFirlat hızları (RPM). Başlangıç değerleri yarışmadaki RPM tablosundan (Constant.kRPMMap):
+    // uzak atış 1845, yakın atış 1740 (10 Ara kV düzeltmesi: eski 1780 / 1680 ile aynı gerçek hız). Toplar kısa düşerse artır, uzun giderse azalt.
+    private static final double UZAK_RPM  = 1830;  // başlangıçtan (56, 10) atış
+    private static final double YAKIN_RPM = 1780;  // (40, 120-122) noktasından atış
+    private static final double ORTA_RPM  = (YAKIN_RPM+ UZAK_RPM) / 2;  // başlangıçtan (56, 10) atış
+
+
+    @Override
+    protected Pose baslangicPozu() {
+        return poz(60, 137, 270);   // x, y (inç), açı (derece)
+    }
+
+    @Override
+    protected boolean kirmiziIttifak() {
+        return true;
+    }
+
+    @Override
+    protected void otonom() {
+
+        // Bu otonom ucuncu TIP olmabilmesi için bekleyip karşıya geçerek içindeki topları atmak ve süre yetiyorsa Gardana gitmek üzere yazlıdı
+        
+        tagBekle(30,31,32,33).timeout(6);   // en fazla 3 sn tag 30-33'ü bekle (10 sn çok uzundu)
+        if (ulastiMi()) {                    // ulastiMi() true = tag görüldü
+
+            // GARDEN'A GİT
+            konumaGit(60,10,90).hiz(0.5); // biraz ileri gittik
+            tagBekle(34,35,36,37).timeout(10);
+
+            if (ulastiMi()) {
+                topFirlat(YAKIN_RPM,2);
+                konumaGit(6,24,270,2); // biraz ileri gittik
+
+                // GARDEN TOPLARI AL
+                intakeBaslat();
+                ileriGit(16,1.5).hiz(0.5); // ileri geri haareketle topları almaya çalış
+                geriGit(4,1);
+                ileriGit(4,1);
+                bekle(1);
+                intakeDurdur();
+                konumaGit(24,16,72);
+                if (gecenSure() < 25) {          // gecenSure() önceki adımların bitmesini bekler
+                    tagBekle(34,35,36,37).timeout(3);
+                    if (ulastiMi()) {            // tagBekle bittikten sonra sonuca bak
+                        topFirlat(YAKIN_RPM, 2);
+                    }
+                }
+            }
+        }
+        // Her durumda PARK ET (tag görülse de görülmese de)
+        konumaGit(12,96,0,3);
+    }
+}
+</script>
+<script type="text/plain" id="p2">package org.firstinspires.ftc.teamcode.red.autonomous;
+
+import com.pedropathing.math.Pose;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+
+import org.firstinspires.ftc.teamcode.lib.OtonomTemel;
+import org.firstinspires.ftc.teamcode.subsystems.Superstructure;
+
+@Autonomous(name = "bekleRedGardenAlAt", group = "Autonomous")
+public class bekleRedGardenAlAt extends OtonomTemel {
+
+    // topFirlat hızları (RPM). Başlangıç değerleri yarışmadaki RPM tablosundan (Constant.kRPMMap):
+    // uzak atış 1845, yakın atış 1740 (10 Ara kV düzeltmesi: eski 1780 / 1680 ile aynı gerçek hız). Toplar kısa düşerse artır, uzun giderse azalt.
+    private static final double UZAK_RPM  = 1830;  // başlangıçtan (56, 10) atış
+    private static final double YAKIN_RPM = 1780;  // (40, 120-122) noktasından atış
+    private static final double ORTA_RPM  = (YAKIN_RPM+ UZAK_RPM) / 2;  // başlangıçtan (56, 10) atış
+
+
+    @Override
+    protected Pose baslangicPozu() {
+        return poz(60, 137, 270);   // x, y (inç), açı (derece)
+    }
+
+    @Override
+    protected boolean kirmiziIttifak() {
+        return true;
+    }
+
+    @Override
+    protected void otonom() {
+
+        // Bu otonomda Ittifak ikinci tipi garantilesin diye içindeki atıp gardena gierek atış deniyor
+
+        tagBekle(30,31,32,33).timeout(10);   // 10 saniyeye kadar bekle)
+        if (ulastiMi()) {                    // ulastiMi() true = tag görüldü
+            topFirlat(YAKIN_RPM,2);
+            // GARDEN'A GİT
+            konumaGit(60,40,270); // biraz ileri gittik
+            konumaGit(6,24,270,2); // biraz ileri gittik
+
+            // GARDEN TOPLARI AL
+            intakeBaslat();
+            ileriGit(16,1.5).hiz(0.5); // ileri geri haareketle topları almaya çalış
+            geriGit(4,1);
+            ileriGit(4,1);
+            bekle(1);
+            intakeDurdur();
+            konumaGit(24,16,72);
+
+            // April Tagleri Bekle 34,35,36,37: görüyorsa ATIŞ yap, görmüyorsa atışsız geç
+            if (gecenSure() < 25) {          // gecenSure() önceki adımların bitmesini bekler
+                tagBekle(34,35,36,37).timeout(3);
+                if (ulastiMi()) {            // tagBekle bittikten sonra sonuca bak
+                    topFirlat(YAKIN_RPM, 2);
+                }
+            }
+        }
+        // Her durumda PARK ET (tag görülmese de, süre 25'i geçse de)
+        konumaGit(12,96,0,3);
+    }
+}
+</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const BASE={VARSAYILAN_HIZ:.8,EN_YUKSEK_HIZ:.8,ATIS_SURESI_SN:1.4,KOL_HAREKET_SURESI_SN:.4,ZAMAN_ASIMI_YOK:Infinity,ATIS_ZAMAN_ASIMI_SN:5,KILITSIZ_ATIS_SN:3,SURUS_ZAMAN_ASIMI_SN:Infinity,DONUS_ZAMAN_ASIMI_SN:Infinity};
+const GR=[
+ {k:'r1',ids:[30,31,32,33],ad:'Kırmızı skor hücresi',c:'#ff3b47',x:88,y:59},
+ {k:'r2',ids:[34,35,36,37],ad:'Kırmızı seyirci hücresi',c:'#ff3b47',x:61,y:59},
+ {k:'b2',ids:[38,39,40,41],ad:'Mavi seyirci hücresi',c:'#3d7bff',x:56,y:85},
+ {k:'b1',ids:[42,43,44,45],ad:'Mavi skor hücresi',c:'#3d7bff',x:83,y:85}];
+const HV={x0:52,x1:92,y0:46,y1:98},RB=9,END=30;
+const TC={drive:'var(--dr)',shoot:'var(--y)',intake:'var(--g)',tag:'var(--v)',wait:'#7d8796',arm:'#7d8796'};
+const TCH={drive:'#d7dde6',shoot:'#ffd23f',intake:'#3ddc84',tag:'#b48cff',wait:'#7d8796',arm:'#7d8796'};
+let vis={r1:4,r2:4,b2:4,b1:4},mir=false,sim=null,t=0,play=false,spd=1,lastTs=null,curIdx=-2;
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f1=n=>(Math.round(n*10)/10).toFixed(1);
+const gName=ids=>{const g=GR.filter(g=>g.ids.some(i=>ids.includes(i)));return g.length?g.map(g=>g.ids[0]+'–'+g.ids[3]).join(' / '):ids.join(',')};
+
+let W=[],consts={};
+const warn=(m,c)=>{if(!W.some(w=>w.m===m))W.push({m,c:c||''})};
+
+function lex(src){const o=[];const re=/(\d+\.\d*|\.\d+|\d+)[dDfFlL]?|[A-Za-z_]\w*|&&|\|\||<=|>=|==|!=|[(){};,.<>!+\-*\/%=?:]/g;let m;while(m=re.exec(src)){if(m[1]!==undefined)o.push({t:'n',v:parseFloat(m[1])});else if(/^[A-Za-z_]/.test(m[0]))o.push({t:'id',v:m[0]});else o.push({t:'p',v:m[0]})}return o}
+const txt=ts=>ts.map(t=>t.v).join(' ').replace(/ ?([().,;]) ?/g,'$1').replace(/,/g,', ').replace(/\)\./g,').');
+function split(ts){const a=[];let c=[],d=0;for(const t of ts){if(t.v===','&&d===0){a.push(c);c=[];continue}if(t.v==='(')d++;if(t.v===')')d--;c.push(t)}if(c.length)a.push(c);return a}
+function toJs(ts){let o='';for(let i=0;i<ts.length;i++){const t=ts[i];
+ if(t.t==='n'){o+=' '+t.v+' ';continue}
+ if(t.t==='p'){if(t.v!=='.')o+=t.v;continue}
+ if(ts[i+1]&&ts[i+1].v==='.'){i++;continue}
+ if(ts[i+1]&&ts[i+1].v==='('){let d=0,j=i+1;const inn=[];for(;j<ts.length;j++){if(ts[j].v==='(')d++;if(ts[j].v===')'){d--;if(d===0)break}if(j>i+1)inn.push(ts[j])}
+  const nm=t.v;i=j;
+  if(nm==='ulastiMi')o+='U()';else if(nm==='gecenSure')o+='T()';else if(nm==='seesTag')o+='S(['+split(inn).map(num).join(',')+'])';else if(nm==='opModeIsActive')o+='true';else{warn('Koşulda bilinmeyen fonksiyon: '+nm+'() — yanlış sayıldı');o+='false'}
+  continue}
+ if(t.v==='true'||t.v==='false'){o+=t.v;continue}
+ if(t.v in consts){o+='('+consts[t.v]+')';continue}
+ warn('Bilinmeyen değer: '+t.v+' (0 sayıldı)');o+=' 0 '}return o}
+function num(ts){try{const v=Function('return ('+toJs(ts)+')')();return typeof v==='number'?v:NaN}catch(e){warn('Sayı anlaşılamadı: '+txt(ts));return NaN}}
+
+function parse(toks){let p=0;const is=v=>toks[p]&&toks[p].v===v;
+ function stmts(){const a=[];while(p<toks.length&&!is('}')){const s=stmt();if(s)a.push(s)}return a}
+ function paren(){const s=[];if(!is('('))return s;p++;let d=1;while(p<toks.length){const t=toks[p++];if(t.v==='(')d++;if(t.v===')'){d--;if(d===0)break}s.push(t)}return s}
+ function stmt(){
+  if(is('{')){p++;const b=stmts();if(is('}'))p++;return{k:'blk',b}}
+  if(is(';')){p++;return null}
+  if(is('if')){p++;const c=paren();const th=stmt();let el=null;if(is('else')){p++;el=stmt()}return{k:'if',c,th,el}}
+  if(is('while')||is('for')){const w=toks[p].v;p++;paren();stmt();return{k:'bad',m:w+' döngüsü simülatörde çalıştırılamıyor'}}
+  const s=[];let d=0;while(p<toks.length){const t=toks[p];if(t.v===';'&&d===0){p++;break}if(t.v==='}'&&d===0)break;if(t.v==='('||t.v==='{')d++;if(t.v===')'||t.v==='}')d--;s.push(t);p++}
+  return call(s)}
+ function call(s){const pcs=[];let c=[],d=0;for(const t of s){if(t.v==='.'&&d===0){pcs.push(c);c=[];continue}if(t.v==='(')d++;if(t.v===')')d--;c.push(t)}pcs.push(c);
+  const cs=[];for(const pc of pcs){if(!pc.length)continue;if(pc[0].t!=='id')return{k:'bad',m:'Anlaşılamadı: '+txt(s)};if(pc.length===1)continue;if(pc[1].v!=='('||pc[pc.length-1].v!==')')return{k:'bad',m:'Anlaşılamadı: '+txt(s)};cs.push({n:pc[0].v,a:split(pc.slice(2,-1))})}
+  if(!cs.length)return{k:'bad',m:'Anlaşılamadı: '+txt(s)};return{k:'call',n:cs[0].n,a:cs[0].a,mods:cs.slice(1),src:txt(s)}}
+ return stmts()}
+
+function load(src){
+ W=[];consts=Object.assign({},BASE);
+ const s=src.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/.*$/gm,'');
+ const cre=/\b(?:double|int|float|long)\s+([A-Za-z_]\w*)\s*=\s*([^;]+);/g;let m;
+ while(m=cre.exec(s)){const v=num(lex(m[2]));if(!isNaN(v))consts[m[1]]=v}
+ let st={x:60,y:137,h:270},had=false;
+ const pm0=0;const pm=/poz\s*\(([^)]*)\)/.exec(s);if(pm){const a=split(lex(pm[1])).map(num);if(a.length>=3&&a.every(v=>!isNaN(v))){st={x:a[0],y:a[1],h:a[2]};had=true}}
+ if(!had)warn('poz(x, y, açı) bulunamadı; başlangıç (60, 137, 270°) sayıldı');
+ let body=s;const om=/void\s+otonom\s*\(\s*\)\s*\{/.exec(s);
+ if(om){let i=om.index+om[0].length,d=1,j=i;for(;j<s.length;j++){if(s[j]==='{')d++;if(s[j]==='}'){d--;if(d===0)break}}body=s.slice(i,j)}
+ else if(/class\s/.test(s)){warn('otonom() metodu bulunamadı','bad');body=''}
+ else body=s.replace(/poz\s*\([^)]*\)\s*;?/,'');
+ const toks=lex(body);let ast=[];try{ast=parse(toks)}catch(e){warn('Kod okunamadı: '+e.message,'bad')}
+ return run(ast,st)}
+
+function run(ast,st){
+ const S={t:0,x:st.x,y:st.y,h:st.h,last:true,ik:false,steps:[],done:false,lastG:null,shots:0,dist:0,no:0};
+ const add=o=>{o.t0=S.t;o.t1=S.t+(o.dur||0);S.t=o.t1;o.ik=o.ik??S.ik;S.steps.push(o);return o};
+ const row=(type,d,text,extra)=>S.steps.push(Object.assign({row:type,d,text,t0:S.t,t1:S.t,ik:S.ik},extra||{}));
+ function countCalls(n){if(!n)return 0;if(n.k==='call')return 1;if(n.k==='blk')return n.b.reduce((a,b)=>a+countCalls(b),0);if(n.k==='if')return countCalls(n.th)+countCalls(n.el);return 0}
+ function visT(ids){let m=Infinity;for(const g of GR)if(g.ids.some(i=>ids.includes(i))&&vis[g.k]!=null)m=Math.min(m,vis[g.k]);return m}
+ function hiveHit(x0,y0,x1,y1){let hit=0;const L=[[HV.x0,HV.y0],[HV.x1,HV.y0],[HV.x0,HV.y1],[HV.x1,HV.y1]];for(let i=0;i<=40;i++){const f=i/40,x=x0+(x1-x0)*f,y=y0+(y1-y0)*f;for(const [lx,ly] of L){const dx=Math.max(Math.abs(x-lx)-RB,0),dy=Math.max(Math.abs(y-ly)-RB,0),dd=Math.hypot(dx,dy);if(Math.abs(x-lx)<RB-3&&Math.abs(y-ly)<RB-3)hit=2}}return hit}
+ function drive(o,x1,y1,dh,to,hz){
+  const dist=Math.hypot(x1-S.x,y1-S.y);let dur=Math.max(dist>.05?.35+dist/(55*hz):0,Math.abs(dh)>.5?.25+Math.abs(dh)/(200*hz):0)||.05;
+  let ok=true;if(to<dur){const f=to/dur;x1=S.x+(x1-S.x)*f;y1=S.y+(y1-S.y)*f;dh*=f;dur=to;ok=false}
+  o.mv=1;o.x0=S.x;o.y0=S.y;o.h0=S.h;o.x1=x1;o.y1=y1;o.dh=dh;o.dur=dur;o.ok=ok;o.type=o.type||'drive';
+  const hh=hiveHit(S.x,S.y,x1,y1);if(hh===2)warn('Adım '+(S.no+1)+' ('+o.lbl+'): robot HIVE ayağına çarpıyor','bad');else if(hh===1)warn('Adım '+(S.no+1)+' ('+o.lbl+'): robot HIVE ayağının çok yakınından geçiyor');
+  if(x1<4||x1>140||y1<4||y1>140)warn('Adım '+(S.no+1)+' ('+o.lbl+'): hedef duvarın dibinde ('+Math.round(x1)+', '+Math.round(y1)+'), robot duvara sürtebilir');
+  S.dist+=Math.hypot(x1-S.x,y1-S.y);S.x=x1;S.y=y1;S.h=((S.h+dh)%360+360)%360;
+ }
+ const sh=d=>((d%360)+540)%360-180;
+ function exec(list,d){for(const n of list){if(S.done)return;node(n,d)}}
+ function node(n,d){
+  if(S.done||!n)return;
+  if(n.k==='blk')return exec(n.b,d);
+  if(n.k==='bad'){warn(n.m);return}
+  if(n.k==='if'){
+   let r=false,why='';
+   const U=()=>S.last,T=()=>S.t,Sx=ids=>visT(ids)<=S.t;
+   const src=txt(n.c);
+   try{r=!!Function('U','T','S','return !!('+toJs(n.c)+')')(U,T,Sx)}catch(e){warn('Koşul anlaşılamadı: '+src,'bad')}
+   if(/ulastiMi/.test(src))why=S.last?'önceki adım başarılı':'önceki adım başarısız';
+   if(/gecenSure/.test(src))why=(why?why+' · ':'')+'geçen süre '+f1(S.t)+' sn';
+   if(/seesTag/.test(src))why=(why?why+' · ':'')+'tag '+(r?'görünüyor':'görünmüyor');
+   row('kr',d,'if ('+src+') → '+(r?'evet':'hayır'),{why});
+   if(r){exec([n.th],d+1);if(n.el){const c=countCalls(n.el);if(c)row('sk',d,'else dalı atlandı ('+c+' adım)')}}
+   else{const c=countCalls(n.th);if(c)row('sk',d,'if dalı atlandı ('+c+' adım)');if(n.el){row('kr',d,'else');exec([n.el],d+1)}}
+   return}
+  if(n.k!=='call')return;
+  if(S.t>=END-1e-6){S.done=true;row('end',d,'30 sn doldu — kalan adımlar çalışmaz');return}
+  const a=n.a.map(num);let to,hz=consts.VARSAYILAN_HIZ;
+  for(const m of n.mods){if(m.n==='timeout')to=num(m.a[0]);else if(m.n==='hiz')hz=num(m.a[0]);else warn('Bilinmeyen zincir: .'+m.n+'()')}
+  if(!(hz>0))hz=.8;if(hz>consts.EN_YUKSEK_HIZ)hz=consts.EN_YUKSEK_HIZ;
+  const T=(i,def)=>to!==undefined?to:(a[i]!==undefined&&!isNaN(a[i])?a[i]:def);
+  const o={d,src:n.src,lbl:n.n,hz};const DT=consts.SURUS_ZAMAN_ASIMI_SN,RT=consts.DONUS_ZAMAN_ASIMI_SN;
+  const fw=(f,l,lim)=>{const r=S.h*Math.PI/180;drive(o,S.x+f*Math.cos(r)-l*Math.sin(r),S.y+f*Math.sin(r)+l*Math.cos(r),0,lim,hz)};
+  const toTxt=v=>isFinite(v)?' · en fazla '+f1(v)+' sn':'';
+  switch(n.n){
+   case'konumaGit':{const lim=T(3,DT);o.t='('+a[0]+', '+a[1]+') noktasına git';o.ds='Burnu '+a[2]+'°\'ye dönük'+toTxt(lim)+(hz<.8?' · hız '+hz:'');drive(o,a[0],a[1],sh(a[2]-S.h),lim,hz);break}
+   case'ileriGit':case'geriGit':{const lim=T(1,DT),s=n.n==='ileriGit'?1:-1;o.t=a[0]+' inç '+(s>0?'ileri':'geri')+' git';o.ds='Baktığı yönde düz'+toTxt(lim)+(hz<.8?' · hız '+hz:'');fw(s*a[0],0,lim);break}
+   case'sagaKay':case'solaKay':{const lim=T(1,DT),s=n.n==='solaKay'?1:-1;o.t=a[0]+' inç '+(s>0?'sola':'sağa')+' kay';o.ds='Yan yan, burnu aynı yönde'+toTxt(lim);fw(0,s*a[0],lim);break}
+   case'solaDon':case'sagaDon':{const lim=T(1,RT),s=n.n==='solaDon'?1:-1;o.t=a[0]+'° '+(s>0?'sola':'sağa')+' dön';o.ds='Olduğu yerde'+toTxt(lim);drive(o,S.x,S.y,s*a[0],lim,hz);break}
+   case'aciyaDon':{const lim=T(1,RT);o.t=a[0]+'° açısına dön';o.ds='Olduğu yerde'+toTxt(lim);drive(o,S.x,S.y,sh(a[0]-S.h),lim,hz);break}
+   case'toplayarakIleriGit':{const lim=T(1,DT);o.t=a[0]+' inç toplayarak ileri';o.ds='Intake açık, ileri sürer'+toTxt(lim);o.type='intake';o.ik=true;fw(a[0],0,lim);break}
+   case'topFirlat':{const lim=T(2,consts.ATIS_ZAMAN_ASIMI_SN);const s=a[1]||consts.ATIS_SURESI_SN;o.type='shoot';o.t='Atış: '+Math.round(a[0])+' RPM';o.ds=f1(s)+' sn boyunca topları fırlatır';o.dur=Math.min(s,lim);o.ok=s<=lim;S.shots++;break}
+   case'atisYap':{const s=a[0]||consts.ATIS_SURESI_SN;o.type='shoot';o.t='Atış yap';o.ds=f1(s)+' sn, nişan alarak';o.dur=Math.min(s,T(9,consts.ATIS_ZAMAN_ASIMI_SN));o.ok=true;S.shots++;break}
+   case'kolIndir':case'kolKaldir':o.type='arm';o.t=n.n==='kolIndir'?'Kolu indir':'Kolu kaldır';o.ds='';o.dur=consts.KOL_HAREKET_SURESI_SN;o.ok=true;break;
+   case'intakeBaslat':S.ik=true;o.type='intake';o.t='Intake\'i çalıştır';o.ds='Toplamaya başlar, sürüş sırasında açık kalır';o.dur=0;o.ok=true;o.ik=true;break;
+   case'intakeDurdur':S.ik=false;o.type='intake';o.t='Intake\'i durdur';o.ds='';o.dur=0;o.ok=true;o.ik=false;break;
+   case'intakeTersCevir':o.type='intake';o.t='Intake ters';o.ds=f1(a[0])+' sn topu dışarı iter';o.dur=a[0]||0;o.ok=true;break;
+   case'bekle':o.type='wait';o.t=f1(a[0])+' sn bekle';o.ds='Robot yerinde durur';o.dur=a[0]||0;o.ok=true;break;
+   case'tagBekle':{const ids=a.filter(v=>!isNaN(v));const lim=to!==undefined?to:Infinity;const dup=ids.filter((v,i)=>ids.indexOf(v)!==i);
+    if(dup.length){const g=GR.find(g=>g.ids.includes(dup[0]));const miss=g?g.ids.filter(i=>!ids.includes(i)):[];warn('tagBekle('+ids.join(',')+'): '+dup.join(',')+' iki kez yazılmış'+(miss.length?'; '+miss.join(',')+' eksik':''),'bad')}
+    const tv=visT(ids);o.type='tag';o.t='Tag '+gName(ids)+' bekle';o.ids=ids;o.gs=GR.filter(g=>g.ids.some(i=>ids.includes(i)));
+    if(tv<=S.t){o.dur=.05;o.ok=true;o.res='hemen görüldü'}
+    else if(tv-S.t<=lim){o.dur=tv-S.t;o.ok=true;o.res=f1(tv)+'. sn\'de görüldü'}
+    else{o.dur=Math.min(lim,END-S.t+.01);o.ok=false;o.res=isFinite(lim)?'görülmedi, zaman aşımı':'hiç görülmedi — timeout yok, robot sonsuza kadar bekler';if(!isFinite(lim))warn('tagBekle('+ids.join(',')+') için .timeout() yok: tag görünmezse robot otonom boyunca bekler','bad')}
+    o.ds='HIVE devrilip tag görünene kadar'+toTxt(lim);if(o.ok)S.lastG=o.gs.find(g=>vis[g.k]!=null&&vis[g.k]<=S.t+o.dur)||o.gs[0];break}
+   default:warn('Bilinmeyen adım: '+n.n+'() — atlandı');return}
+  if(o.type==='shoot'){const tg=(S.lastG&&S.lastG.k[0]==='r')?S.lastG:GR.slice(0,2).sort((p,q)=>Math.hypot(p.x-S.x,p.y-S.y)-Math.hypot(q.x-S.x,q.y-S.y))[0];o.tg=tg}
+  o.x=S.x;o.y=S.y;o.h=S.h;S.no++;o.no=S.no;S.last=o.ok!==false;add(o);
+  if(o.res===undefined&&o.ok===false)o.res='timeout\'la kesildi';
+  if(S.t>END+1e-6){o.over=true;S.done=true;row('end',d,'30 sn bu adımın ortasında doldu')}
+ }
+ exec(ast,0);
+ if(!S.steps.some(s=>!s.row))warn('Hiç adım bulunamadı','bad');
+ const lastMv=[...S.steps].reverse().find(s=>s.mv);
+ return Object.assign(S,{x0:st.x,y0:st.y,h0:st.h,end:S.t,W:W.slice()})}
+
+const ease=f=>f<0?0:f>1?1:f*f*(3-2*f);
+function poseAt(tt){let p={x:sim.x0,y:sim.y0,h:sim.h0},ci=-1,ik=false;
+ for(let i=0;i<sim.steps.length;i++){const s=sim.steps[i];if(s.t0>tt+1e-9)break;if(!s.row||ci<0)ci=i;ik=s.ik;
+  if(s.mv){if(tt>=s.t1)p={x:s.x1,y:s.y1,h:s.h0+s.dh};else{const f=ease((tt-s.t0)/(s.t1-s.t0||1));p={x:s.x0+(s.x1-s.x0)*f,y:s.y0+(s.y1-s.y0)*f,h:s.h0+s.dh*f}}}}
+ return{p,ci,ik}}
+
+const P=(x,y)=>[mir?144-x:x,144-y];
+const scrAng=h=>{const r=h*Math.PI/180;return Math.atan2(-Math.sin(r),(mir?-1:1)*Math.cos(r))*180/Math.PI};
+function rectF(x0,x1,y0,y1){const a=P(x0,y1),b=P(x1,y0);return`x="${Math.min(a[0],b[0])}" y="${a[1]}" width="${Math.abs(x1-x0)}" height="${y1-y0}"`}
+function T_(x,y,s,attr){const p=P(x,y);return`<text x="${p[0]}" y="${p[1]}" ${attr||''}>${s}</text>`}
+
+function drawField(){
+ let s=`<defs><pattern id="hz" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.2" height="3" fill="#000" opacity=".35"/></pattern>
+ <marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M1 1L9 5L1 9z" fill="#d7dde6"/></marker></defs>`;
+ s+=`<rect x="-10" y="-10" width="164" height="164" rx="4" fill="#0b0c0f"/>`;
+ for(let i=0;i<6;i++)for(let j=0;j<6;j++)s+=`<rect x="${i*24+.25}" y="${j*24+.25}" width="23.5" height="23.5" rx=".6" fill="${(i+j)%2?'#3b3f47':'#373b42'}"/>`;
+ s+=`<rect x="0" y="0" width="144" height="144" fill="none" stroke="#1d2026" stroke-width="1.4"/>`;
+ s+=`<rect x="-3" y="144" width="150" height="3" rx="1" fill="#ff3b47"/><rect x="-3" y="-3" width="150" height="3" rx="1" fill="#3d7bff"/>`;
+ const ax=mir?146.5:-2.5;s+=`<rect x="${mir?144:-3}" y="0" width="3" height="144" fill="#585e69"/>`;
+ s+=`<text x="72" y="152" text-anchor="middle" font-size="3.6" fill="#ff8a92" font-weight="600">Kırmızı ittifak duvarı · y = 0</text>`;
+ s+=`<text x="72" y="-5" text-anchor="middle" font-size="3.6" fill="#8fb0ff" font-weight="600">Mavi ittifak duvarı · y = 144</text>`;
+ s+=`<text x="${mir?151:-6.6}" y="72" text-anchor="middle" font-size="3.3" fill="#a3abb8" transform="rotate(${mir?90:-90} ${mir?151:-6.6} 72)">Seyirci · x = 0</text>`;
+ s+=`<rect ${rectF(0,2.5,1,24)} fill="#3ddc84" opacity=".85"/>`+T_(4,12.5,'Garden','font-size="3.2" fill="#9ff2c2" '+(mir?'text-anchor="end"':''));
+ s+=`<rect ${rectF(0,2.5,120,143)} fill="#3ddc84" opacity=".55"/>`;
+ s+=`<rect ${rectF(96,120,0,11)} fill="url(#hz)" stroke="#ff3b47" stroke-width=".5" stroke-dasharray="1.5 1"/>`+T_(108,4.5,'Yükleme','font-size="3" fill="#ffb3b8" text-anchor="middle"');
+ s+=`<rect ${rectF(96,120,133,144)} fill="url(#hz)" stroke="#3d7bff" stroke-width=".5" stroke-dasharray="1.5 1"/>`;
+ s+=``;
+ s+=`<rect ${rectF(HV.x0,HV.x1,HV.y0,HV.y1)} rx="2" fill="#f2b632" fill-opacity=".09" stroke="#f2b632" stroke-width="1.1"/>`;
+ for(const [cx,cy,sx,sy] of [[HV.x0,HV.y0,-1,-1],[HV.x1,HV.y0,1,-1],[HV.x0,HV.y1,-1,1],[HV.x1,HV.y1,1,1]]){const a=P(cx,cy),b=P(cx+sx*4,cy),c=P(cx,cy+sy*4);s+=`<path d="M${a}L${b}L${c}z" fill="#f2b632"/>`}
+ s+=T_(72,72,'HIVE','font-size="5" fill="#f2b632" text-anchor="middle" font-weight="700" letter-spacing=".3" opacity=".8"');
+ for(const g of GR){s+=`<g id="c_${g.k}"><rect ${rectF(g.x-8,g.x+8,g.y-4.5,g.y+4.5)} rx="1.4" fill="${g.c}" stroke="${g.c}" stroke-width=".5"/>`+T_(g.x,g.y-1.2,g.ids[0]+'–'+g.ids[3],'font-size="3.4" text-anchor="middle" font-weight="700" fill="#fff"')+`</g>`}
+ s+=`<g id="dyn"></g><polyline id="plan" fill="none" stroke="#d7dde6" stroke-width=".6" stroke-dasharray="1.6 1.4" opacity=".55"/><polyline id="trail" fill="none" stroke="#ffd23f" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/><g id="wps"></g><line id="sight" stroke="#b48cff" stroke-width=".7" stroke-dasharray="1.4 1" opacity="0"/><g id="balls"></g>
+ <g id="rb"><rect x="-9" y="-9" width="18" height="18" rx="2.2" fill="#5a1418" stroke="#ff3b47" stroke-width="1"/><rect x="-6" y="-6" width="12" height="12" rx="1.2" fill="#7a1c22"/><rect id="ik" x="7.4" y="-7.5" width="2.4" height="15" rx="1" fill="#3ddc84" opacity="0"/><path d="M8 0L1.5 -4.5L1.5 4.5z" fill="#fff"/></g>`;
+ $('#f').innerHTML=s}
+
+function drawPath(){
+ const pts=[P(sim.x0,sim.y0)];let wp='';const a=P(sim.x0,sim.y0);
+ wp+=`<rect x="${a[0]-9}" y="${a[1]-9}" width="18" height="18" rx="2" fill="none" stroke="#a3abb8" stroke-width=".5" stroke-dasharray="1.2 1" transform="rotate(${scrAng(sim.h0)} ${a[0]} ${a[1]})"/>`;
+ for(const s of sim.steps){if(!s.mv)continue;const q=P(s.x1,s.y1);if(Math.hypot(s.x1-s.x0,s.y1-s.y0)>.3)pts.push(q)}
+ $('#plan').setAttribute('points',pts.map(p=>p.join(',')).join(' '));
+ const seen={};for(const s of sim.steps){if(!s.no)continue;if(!s.mv&&s.type!=='shoot'&&s.type!=='tag')continue;const q=P(s.x,s.y);const k=Math.round(q[0])+','+Math.round(q[1]);const n=seen[k]=(seen[k]||0)+1;const off=(n-1)*4.4;
+  wp+=`<g data-i="${s.no}"><circle cx="${q[0]+off}" cy="${q[1]}" r="2.3" fill="${TCH[s.type]||'#d7dde6'}" stroke="#0b0c0f" stroke-width=".4"/><text x="${q[0]+off}" y="${q[1]+1.1}" font-size="2.8" text-anchor="middle" font-weight="700" fill="#111">${s.no}</text></g>`}
+ $('#wps').innerHTML=wp}
+
+function drawTimeline(){
+ let h='';for(const s of sim.steps){if(s.row||!(s.t1>s.t0))continue;const l=Math.min(s.t0,END)/END*100,w=Math.max(.4,(Math.min(s.t1,END)-Math.min(s.t0,END))/END*100);h+=`<i style="left:${l}%;width:${w}%;background:${TC[s.type]}" title="${esc(s.no+'. '+s.t)}"></i>`}
+ $('#tl').innerHTML=h+'<b id="cur"></b>';
+ $('#tk').innerHTML=[0,5,10,15,20,25,30].map(v=>`<span style="left:${v/30*100}%">${v}</span>`).join('');
+ $('#tk').firstChild.style.transform='none';$('#tk').lastChild.style.transform='translateX(-100%)'}
+
+function drawList(){
+ let h='';sim.steps.forEach((s,i)=>{
+  if(s.row){const ic=s.row==='kr'?'↳':s.row==='sk'?'⤼':'■';h+=`<li class="${s.row}" style="--d:${s.d}"><span class="n">${ic}</span><div>${esc(s.text)}${s.why?`<small>${esc(s.why)}</small>`:''}</div><time></time></li>`;return}
+  const badge=s.res?`<span class="tag ${s.ok?'ok':'no'}">${esc(s.res)}</span>`:s.over?'<span class="tag no">süre doldu</span>':'';
+  h+=`<li data-i="${i}" style="--d:${s.d};--c:${TCH[s.type]}"><span class="n">${s.no}</span><div><b>${esc(s.t)}</b>${badge}<small>${esc(s.ds||'')}</small></div><time>${f1(s.t0)}–${f1(Math.min(s.t1,END))}</time></li>`});
+ $('#st').innerHTML=h;curIdx=-2}
+
+function drawMeta(){
+ const e=Math.min(sim.end,END);$('#m1').textContent=f1(e)+' sn';$('#m2').textContent=sim.end>=END?'yok':f1(END-sim.end)+' sn';$('#m3').textContent=sim.shots;$('#m4').textContent=Math.round(sim.dist)+' in';
+ const w=sim.W;let h=w.map(x=>`<li class="${x.c}">${esc(x.m)}</li>`).join('');
+ if(sim.end>END+1e-6)h=`<li class="bad">Program ${f1(sim.end)} sn sürüyor; 30 sn'de otonom biter, son adımlar yarım kalır.</li>`+h;
+ else if(sim.end<END-3)h+=`<li class="fine">Robot ${f1(sim.end)} sn'de bitiriyor; ${f1(END-sim.end)} sn boş kalıyor.</li>`;
+ if(!h)h='<li class="fine">Sorun görünmüyor.</li>';$('#wr').innerHTML=h}
+
+function frame(){
+ const {p,ci,ik}=poseAt(t);const q=P(p.x,p.y);
+ $('#rb').setAttribute('transform',`translate(${q[0]} ${q[1]}) rotate(${scrAng(p.h)})`);
+ $('#ik').setAttribute('opacity',ik?(.6+.4*Math.sin(t*12)):0);
+ const pts=[P(sim.x0,sim.y0)];for(const s of sim.steps){if(!s.mv||s.t0>t)continue;if(t>=s.t1)pts.push(P(s.x1,s.y1));}pts.push(q);
+ $('#trail').setAttribute('points',pts.map(v=>v.join(',')).join(' '));
+ for(const g of GR){const el=$('#c_'+g.k),on=vis[g.k]!=null&&vis[g.k]<=t;el.setAttribute('opacity',on?1:.28)}
+ const s=ci>=0?sim.steps[ci]:null,active=s&&!s.row&&t<s.t1+1e-6&&t>=s.t0;
+ const sg=$('#sight');
+ if(active&&s.type==='tag'){const g=s.gs[0];if(g){const c=P(g.x,g.y);sg.setAttribute('x1',q[0]);sg.setAttribute('y1',q[1]);sg.setAttribute('x2',c[0]);sg.setAttribute('y2',c[1]);sg.setAttribute('opacity',.5+.4*Math.sin(t*8))}}else sg.setAttribute('opacity',0);
+ let bh='';if(active&&s.type==='shoot'&&s.tg){const c=P(s.tg.x,s.tg.y),r=p.h*Math.PI/180,st=P(p.x+9*Math.cos(r),p.y+9*Math.sin(r));
+  for(let k=0;k<3;k++){const f=((t-s.t0)*1.6+k/3)%1,mx=(st[0]+c[0])/2,my=Math.min(st[1],c[1])-18,x=(1-f)**2*st[0]+2*(1-f)*f*mx+f*f*c[0],y=(1-f)**2*st[1]+2*(1-f)*f*my+f*f*c[1];bh+=`<circle cx="${x}" cy="${y}" r="1.6" fill="#ffd23f" stroke="#7a5b00" stroke-width=".3"/>`}}
+ $('#balls').innerHTML=bh;
+ $('#ck').innerHTML=f1(t)+' <small>/ 30 sn</small>';$('#sc').value=t;$('#cur').style.left=(t/END*100)+'%';
+ const pick=active?ci:(()=>{let j=-1;sim.steps.forEach((x,i)=>{if(!x.row&&x.t1<=t+1e-6)j=i});return j})();
+ if(pick!==curIdx){curIdx=pick;document.querySelectorAll('#st li.on').forEach(l=>l.classList.remove('on'));
+  const li=document.querySelector(`#st li[data-i="${pick}"]`);if(li&&active){li.classList.add('on');const ol=$('#st');const top=li.offsetTop-ol.offsetTop;if(top<ol.scrollTop||top>ol.scrollTop+ol.clientHeight-60)ol.scrollTop=top-ol.clientHeight/3}
+  if(active){$('#nk').textContent='Adım '+s.no+' · '+f1(s.t0)+'–'+f1(Math.min(s.t1,END))+' sn';$('#nt').textContent=s.t;$('#nd').textContent=[s.ds,s.res].filter(Boolean).join(' · ')}
+  else if(t>=Math.min(sim.end,END)-1e-6&&t>0){$('#nk').textContent='Bitti';$('#nt').textContent=sim.end>=END?'Otonom süresi doldu':'Program tamamlandı';$('#nd').textContent='Robot ('+Math.round(p.x)+', '+Math.round(p.y)+') noktasında, burnu '+Math.round(((p.h%360)+360)%360)+'°'}
+  else{$('#nk').textContent='Başlangıç';$('#nt').textContent='Robot ('+sim.x0+', '+sim.y0+') noktasında, '+sim.h0+'°';$('#nd').textContent='Oynat\'a bas ya da bir adıma tıkla'}}
+}
+
+function tick(ts){if(play){if(lastTs!=null)t+=(ts-lastTs)/1000*spd;lastTs=ts;const e=Math.min(END,sim.end);if(t>=e){t=e;setPlay(false)}}else lastTs=null;frame();requestAnimationFrame(tick)}
+function setPlay(v){play=v;if(v&&t>=Math.min(END,sim.end)-1e-6)t=0;$('#pl').textContent=v?'Duraklat':'Oynat';$('#pl').setAttribute('aria-label',v?'Duraklat':'Oynat')}
+
+function rebuild(keep){const src=$('#code').value;sim=load(src);if(!keep)t=0;t=Math.min(t,Math.min(END,sim.end));drawField();drawPath();drawTimeline();drawList();drawMeta();curIdx=-2;frame();
+ const n=sim.steps.filter(s=>!s.row).length;$('#msg').textContent=n+' adım okundu'}
+
+function drawGroups(){
+ $('#gs').innerHTML=GR.map(g=>`<div class="grp" style="--c:${g.c}"><div class="nm"><i></i>${g.ad} · ${g.ids[0]}–${g.ids[3]}</div><output id="o_${g.k}"></output>
+ <div class="row"><input type="range" id="r_${g.k}" min="0" max="30" step="0.5" aria-label="${g.ad} görünme zamanı"><label class="sw"><input type="checkbox" id="x_${g.k}"> Hiç görünmez</label></div></div>`).join('');
+ for(const g of GR){const r=$('#r_'+g.k),x=$('#x_'+g.k),o=$('#o_'+g.k);const sync=()=>{o.textContent=vis[g.k]==null?'görünmez':f1(vis[g.k])+'. sn';r.disabled=vis[g.k]==null;x.checked=vis[g.k]==null;if(vis[g.k]!=null)r.value=vis[g.k]};sync();
+  r.oninput=()=>{vis[g.k]=+r.value;sync();ls.set('otsim.vis',JSON.stringify(vis));rebuild(true)};
+  x.onchange=()=>{vis[g.k]=x.checked?null:+r.value;sync();ls.set('otsim.vis',JSON.stringify(vis));rebuild(true)}}}
+
+try{const v=JSON.parse(ls.get('otsim.vis')||'null');if(v)vis=Object.assign(vis,v)}catch(e){}
+const own=ls.get('otsim.code');const pv=ls.get('otsim.pre')||'p1';
+if(pv==='own'&&own){$('#pre').value='own';$('#code').value=own}else{$('#pre').value=pv==='p2'?'p2':'p1';$('#code').value=$('#'+$('#pre').value).textContent.trim()}
+mir=ls.get('otsim.mir')==='1';$('#mir').checked=mir;
+drawGroups();rebuild();requestAnimationFrame(tick);
+
+$('#pl').onclick=()=>setPlay(!play);
+$('#rs').onclick=()=>{t=0;setPlay(false);frame()};
+$('#sp').onclick=e=>{const b=e.target.closest('button');if(!b)return;spd=+b.dataset.s;document.querySelectorAll('#sp button').forEach(x=>x.classList.toggle('on',x===b))};
+$('#sc').oninput=e=>{t=+e.target.value;t=Math.min(t,Math.min(END,sim.end));setPlay(false);frame()};
+$('#tl').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();t=Math.min(Math.max(0,(e.clientX-r.left)/r.width*END),Math.min(END,sim.end));setPlay(false);frame()};
+$('#st').onclick=e=>{const li=e.target.closest('li[data-i]');if(!li)return;const s=sim.steps[+li.dataset.i];t=s.t0+.001;setPlay(true)};
+$('#mir').onchange=e=>{mir=e.target.checked;ls.set('otsim.mir',mir?'1':'0');rebuild(true)};
+$('#pre').onchange=e=>{const v=e.target.value;ls.set('otsim.pre',v);if(v==='own')$('#code').value=ls.get('otsim.code')||$('#code').value;else $('#code').value=$('#'+v).textContent.trim();rebuild()};
+$('#go').onclick=()=>{rebuild();setPlay(true)};
+let deb;$('#code').oninput=()=>{clearTimeout(deb);deb=setTimeout(()=>{$('#pre').value='own';ls.set('otsim.pre','own');ls.set('otsim.code',$('#code').value);rebuild()},500)};
+$('#code').onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();const a=e.target,s=a.selectionStart;a.setRangeText('    ',s,a.selectionEnd,'end');a.dispatchEvent(new Event('input'))}};
+document.addEventListener('keydown',e=>{if(e.target.closest('textarea,input,select,button'))return;if(e.code==='Space'){e.preventDefault();setPlay(!play)}});
+}
+</script>
+</body>
+</html>

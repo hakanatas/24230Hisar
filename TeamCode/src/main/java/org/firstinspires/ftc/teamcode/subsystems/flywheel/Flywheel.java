@@ -21,15 +21,29 @@ public class Flywheel extends WSubsystem {
      * Toparlanma takviyesi (bang-bang): hız hedefin BOOST_BELOW_RPM kadar altına düşünce motora TAM GÜÇ verilir,
      * hedefe yaklaşınca normal PID + ileri besleme devam eder. Panels'ten aç/kapa: Configurables > Flywheel.
      */
-    public static boolean BOOST_ENABLED = true;
-    public static double BOOST_BELOW_RPM = 50.0;
+    public static boolean BOOST_ENABLED = false; // 16 Ara: deneme 1 - takviye kapalı (toparlanma sonrası +60 sıçrama takviyeden mi?)
+    public static double BOOST_BELOW_RPM = 25.0; // 15 Ara: 50 -> 25 -> 15 -> 25 (16 Ara: 60 denendi, bozdu)
+    /** 16 Ara: takviye gücü. 1.0 = tam güç (toplar arası ~+50 RPM hedef aşımı yapıyordu). Normal güç ~0.67 (1820 RPM). */
+    public static double BOOST_POWER = 0.85;
     /** Hız hedefin bu kadar (RPM) içindeyse "hızda" sayılır: kapı açılır / besleme devam eder. */
-    public static double HIZ_TOLERANS_RPM = 75.0;
+    public static double HIZ_TOLERANS_RPM = 75.0; // 16 Ara: 40 denendi, sabaha geri alındı
 
-//    public static double ks=0.0;
-//    public static double kv=0.0;
-//    public static double kp=0.0;
-    public static boolean TUNING = false;
+    // PIDF katsayıları (volt cinsinden; batarya voltajına bölünerek güce çevrilir).
+    // Her döngüde uygulanır: Panels > Configurables > Flywheel'den canlı değiştirilebilir.
+    // Ayar için: test/FlywheelPIDFAyar OpMode'u. İyi değeri bulunca BURAYA yaz.
+    /** Sürtünmeyi yenmek için sabit volt. */
+    public static double KS = 2.19; // 15 Ara: flywheel ağırlığı değişti, PIDF testi ölçümü (eski 0.0004)
+    /** Her 1 RPM için volt (hedef hızı tutmak için gereken ana güç). */
+    public static double KV = 0.003346; // 15 Ara: PIDF testi ölçümü, R²=0.998 (eski 0.00476 -> 1780'de ~0.3 V fazla veriyordu)
+    /** İvme için volt (kullanılmıyor). */
+    public static double KA = 0.0;
+    /** Hız hatası (RPM) başına volt: düşünce ne kadar sert toparlasın. */
+    public static double KP = 0.03; // 15 Ara basamak testi: yerleşme 0.11 sn, oturma hatası +4 RPM -> değiştirilmedi
+    public static double KI = 0.0;
+    public static double KD = 0.0;
+
+    /** NaN değilse açık döngü: motora bu kadar volt verilir (PID/FF/takviye kapalı). Sadece ayar testi için. */
+    private double acikDonguVolt = Double.NaN;
     DcMotorEx masterShooterMotor;
     DcMotorEx slaveShooterMotor;
     WVelocityGroup VelocityController;
@@ -53,8 +67,8 @@ public class Flywheel extends WSubsystem {
                 .setVoltageSupplier(vs::getVoltage)
                 .setVoltage(0)
                 .setVoltageReadInterval(0.05) // atış sırasındaki voltaj düşüşünü hızlı takip et (önce 0.25 s)
-                .setPIDController(new PIDController(0.03,0.0,0.0))
-                .setFeedforwardSimple(0.0004,0.00476,0.0); // kV 0.006 idi: flywheel hedefin ~57 RPM üstüne oturuyordu (10 Ara ölçüm: 1600 -> 1657)
+                .setPIDController(new PIDController(KP, KI, KD))
+                .setFeedforwardSimple(KS, KV, KA);
     }
 
     public boolean IsAtSetpoint(){
@@ -79,12 +93,30 @@ public class Flywheel extends WSubsystem {
 
     @Override
     public void periodic() {
-        VelocityController.setBoostBelow(BOOST_ENABLED ? BOOST_BELOW_RPM : 0.0);
-//        if (TUNING) {
-//            VelocityController.setFeedforwardSimple(ks, kv, 0.0);
-//            VelocityController.setPID(kp, 0.0, 0.0);
-//        }
+        if (!Double.isNaN(acikDonguVolt)) {
+            // Açık döngü (ayar testi): sabit volt, geri besleme yok
+            VelocityController.setBoostBelow(0.0);
+            VelocityController.setPID(0.0, 0.0, 0.0);
+            VelocityController.setFeedforwardConstant(acikDonguVolt);
+            VelocityController.setTargetVelocity(acikDonguVolt > 0 ? 1.0 : 0.0);
+        } else {
+            VelocityController.setBoostBelow(BOOST_ENABLED ? BOOST_BELOW_RPM : 0.0);
+            VelocityController.setBoostPower(BOOST_POWER);
+            VelocityController.setFeedforwardSimple(KS, KV, KA);
+            VelocityController.setPID(KP, KI, KD);
+        }
         VelocityController.periodic();
+    }
+
+    /** Ayar testi: motora sabit volt ver (PID/FF/takviye devre dışı). */
+    public void setOpenLoopVolts(double volts) { acikDonguVolt = volts; }
+
+    /** Ayar testi bitti: normal hız kontrolüne dön (hedef 0'a çekilir). */
+    public void clearOpenLoop() {
+        if (!Double.isNaN(acikDonguVolt)) {
+            acikDonguVolt = Double.NaN;
+            VelocityController.setTargetVelocity(0.0);
+        }
     }
 
     @Override
@@ -100,6 +132,7 @@ public class Flywheel extends WSubsystem {
 
     @Override
     public void reset() {
+        acikDonguVolt = Double.NaN;
         setSetpointRPM(0.0);
     }
 }

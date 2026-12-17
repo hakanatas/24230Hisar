@@ -34,9 +34,11 @@ public class Superstructure {
     public static final Vision vision = new Vision();
 
     /** manualMode'da (veya RPM tablosu kullanılmadığında) atış hızı. */
-    public static double RPM = 1760.0; // kV düzeltmesi: eski 1700 ile aynı gerçek hız
+    public static double RPM = 1780.0; // 17 Ara: -20 (tabloyla birlikte). 16 Ara: -40 (1840 idi), manualMode atış hızı
     public static boolean flywheelIdleMode = true;
-    public static double flywheelIdleRPM = 1600.0;
+    /** TeleOp'ta 2. kolun D-pad yukarı/aşağısı ile eklenen RPM farkı (RPM tablosuna ve manuel RPM'e eklenir). Her OpMode başında 0'lanır. */
+    public static double RPM_OFFSET = 0.0;
+    public static double flywheelIdleRPM = 1650.0; // 15 Ara: +100 (1550 idi)
 
     // Limelight basit P-nişan (yarışma TeleOp'ları ve OtonomTemel)
     public static double aimTurn = 0.0;
@@ -59,10 +61,45 @@ public class Superstructure {
     public static double PRE_REVERSE_POWER = -0.4;
     /** Kapı açılmadan önce topların kapıya en az bu kadar bastırılması (hızlanma süresi de sayılır). */
     public static double PRESS_SEC = 0.3;
-    public static double PRESS_FEEDER_POWER = 0.7;
-    public static double PRESS_INTAKE_POWER = 0.55;
-    public static double FEED_FEEDER_POWER = 0.65; // 11 Ara: 2. kol D-pad testinde en iyi
-    public static double FEED_INTAKE_POWER = 0.5;  // 11 Ara: 2. kol D-pad testinde en iyi
+    // KAPI AÇMA KURALI (14 Ara): kapı, hız hedefe gerçekten oturunca açılır (hızlanırken değil).
+    /** Kapının açılması için hız hedefin bu kadar (RPM) yakınında olmalı. Seri atışta besleme toleransı ayrı (Flywheel.HIZ_TOLERANS_RPM). */
+    public static double KAPI_ACMA_TOL_RPM = 25.0;
+    /** Hız bu süre boyunca (sn) KAPI_ACMA_TOL_RPM içinde kalmalı. */
+    public static double KAPI_ACMA_STABIL_SN = 0.15;
+    /** Güvenlik: bastırma başladıktan bu kadar (sn) sonra hâlâ açılmadıysa, normal tolerans (75) içindeyse yine aç. */
+    public static double KAPI_ACMA_MAX_BEKLEME_SN = 1.0;
+    /** 15 Ara: Limelight hedefe KİLİTLENEMEZSE (tag görünmüyor / ters ışık / tx > AIM_STOP_TOL_DEG) R1 basılı tutulurken
+     *  bu kadar (sn) sonra kapı yine açılır (hız normal tolerans içindeyse). Eskiden kilit yoksa kapı hiç açılmıyordu. 0 = kapalı. */
+    public static double KILITSIZ_KAPI_ACMA_SN = 1.0;
+    /** Seri atışta hız hedefin bu kadar (RPM) ÜSTÜNDEYSE besleme bekler: fazla hızlı top çıkmasın (14 Ara). 0 = kapalı. */
+    public static double BESLEME_UST_SINIR_RPM = 10.0; // 16 Ara: 40 ve 0 (aralıksız) denendi, sabaha geri alındı
+    /** Seri atışta hız hedefin bu kadar (RPM) ALTINDAYSA besleme bekler (kapı açma güvenlik toleransı ayrı: Flywheel.HIZ_TOLERANS_RPM). */
+    public static double BESLEME_ALT_SINIR_RPM = 25.0; // 15 Ara: 50 idi, 3-4. toplar yavaş kalıyordu (16 Ara: 40 ve 0 denendi, geri alındı)
+    /** 16 Ara: true = kapı açılınca feeder/intake hıza bakmadan ARALIKSIZ çalışır (TeleOp). Otonom atışta false yapılır, BESLEME_*_SINIR kullanılır. */
+    public static boolean ARALIKSIZ_BESLEME = true;
+    /** 16 Ara: aralıksız beslemede bile hız hedefin bu kadar (RPM) ALTINA düşerse feeder flywheel toparlanana kadar bekler.
+     *  Küçük oynamalarda (1-2 ölçüm basamağı, ~28-56) durmaz, sadece derin düşüşten sonra sıradaki topu bekletir. 0 = hiç bekleme. */
+    public static double ARALIKSIZ_ALT_SINIR_RPM = 50.0;
+    /** 16 Ara: aralıksız beslemede hız hedefin bu kadar (RPM) ÜSTÜNE çıkarsa da feeder bekler (toparlanma sonrası sıçramada top fırlamasın). 0 = kapalı. */
+    public static double ARALIKSIZ_UST_SINIR_RPM = 50.0;
+    /** 17 Ara TEST (TeleOp): true = kapı kapalıyken feeder + intake ÇALIŞMAZ (topları kapalı kapıya bastırmaz).
+     *  Hız oturunca önce kapı açılır, KAPI_ONCE_GECIKME_SN sonra feeder + intake başlar.
+     *  false = eski davranış (kapı kapalıyken toplar kapıya bastırılır, kapı açılınca hemen beslenir).
+     *  Otonom atışları bundan etkilenmez: OtonomTemel atış sırasında false yapar. */
+    public static boolean KAPI_ONCE_AC = true;
+    /** Kapı açıldıktan kaç sn sonra feeder + intake başlasın (KAPI_ONCE_AC true iken). */
+    public static double KAPI_ONCE_GECIKME_SN = 0.2;
+    public static double FEED_FEEDER_POWER = 0.7; // 17 Ara: 0.7 -> 0.6 -> 0.55 (TeleOp atış). 16 Ara: aralıksız beslemeyle sahada iyi çalışan değer 0.7 (önce 0.9)
+    /** 16 Ara: atışta intake gücü, feeder'dan bağımsız (önce feeder - 0.1 farkıydı). 2. kol D-pad sağ/sol değiştirir. */
+    public static double FEED_INTAKE_POWER = 0.6; // 17 Ara: 0.65 -> 0.5 -> 0.45 (TeleOp atış). 16 Ara: sahada iyi çalışan değer 0.65
+    /** L1 (top alma) sırasında intake ve feeder gücü. */
+    public static double ALIS_INTAKE_POWER = 0.9;
+    public static double ALIS_FEEDER_POWER = 0.9;
+
+    /** Atış (seri besleme) sırasındaki intake gücü. */
+    public static double feedIntakePower() {
+        return Math.max(0.0, Math.min(1.0, FEED_INTAKE_POWER));
+    }
 
     // KAPILI DARBE BESLEME (10 Aralık testi: isabeti belirgin artırdı). true iken yukarıdaki 2-3 yerine:
     //  a) Kapı KAPALI, feeder+intake topları kapıya dayar (PULSE_PRESS_SEC). Flywheel bu arada toparlanır.
@@ -73,7 +110,7 @@ public class Superstructure {
     /** Kapı kapalı bekleme EN AZ bu kadar (kapı kapansın, top kapıya otursun). */
     public static double PULSE_MIN_PRESS_SEC = 0.2;
     /** Kapı kapalı bekleme EN FAZLA bu kadar; hız tam toparlanmasa da (HIZ_TOLERANS_RPM içindeyse) açılır. */
-    public static double PULSE_PRESS_SEC = 0.4;
+    public static double PULSE_PRESS_SEC = 1.0; // 16 Ara: 0.4 -> 1.0, kapılı otonomlarda kapı gerçekten hıza (±PULSE_RPM_TOL) gelince açılsın
     /** Hız hedefe bu kadar (RPM) yaklaşınca PULSE_PRESS_SEC'i beklemeden açılır. 0 = hep PULSE_PRESS_SEC bekle. */
     public static double PULSE_RPM_TOL = 30.0;
     public static double PULSE_OPEN_SEC = 0.2;
@@ -85,13 +122,22 @@ public class Superstructure {
     private static boolean isReversing = false;
     private static final ElapsedTime shootTimer = new ElapsedTime();
     private static final ElapsedTime pressTimer = new ElapsedTime();
+    private static final ElapsedTime oturmaTimer = new ElapsedTime();
+    private static boolean oturdu = false;
     private static boolean pressStarted = false;
     private static boolean gateReleased = false;
     private static boolean pulseOpen = false;
     /** Son topta kapı kaç saniye kapalı bekledi (telemetri: hızlanma kazancını görmek için). */
     private static double sonBeklemeSn = 0.0;
     public static double getSonBeklemeSn() { return sonBeklemeSn; }
+    private static boolean sonKilitsizAcma = false;
+    /** Son atışta kapı kilit olmadan (KILITSIZ_KAPI_ACMA_SN ile) mı açıldı? */
+    public static boolean isSonKilitsizAcma() { return sonKilitsizAcma; }
+    /** Kapı bu atışta açıldı mı (besleme başladı mı)? */
+    public static boolean isGateReleased() { return gateReleased; }
     private static final ElapsedTime pulseTimer = new ElapsedTime();
+    /** 17 Ara: kapının açıldığı andan beri geçen süre (KAPI_ONCE_AC için). */
+    private static final ElapsedTime kapiAcikTimer = new ElapsedTime();
 
     public static void init(HardwareMap hardwareMap) {
         flywheel.init(hardwareMap);
@@ -141,6 +187,8 @@ public class Superstructure {
         light.reset();
         vision.reset();
         flywheelIdleMode = true;
+        PULSE_MODE = false; // kapılı atış sadece otonomda (OtonomTemel atış sırasında açar); TeleOp hep seri besler
+        RPM_OFFSET = 0.0; // TeleOp'ta D-pad ile yapılan RPM ayarı bir sonraki OpMode'a taşınmasın
         isShooting = false;
         isReversing = false;
         isIntaking = false;
@@ -158,15 +206,22 @@ public class Superstructure {
 
     /** Atış hızı: manualMode'da RPM, değilse Limelight ty'sine göre RPM tablosu (Constant.kRPMMap). */
     public static double targetRPM() {
-        if (manualMode) return RPM;
-        return Constant.ShootingParams.kRPMMap.getInterpolated(new InterpolatingDouble(vision.ty)).value;
+        if (manualMode) return RPM + RPM_OFFSET;
+        return Constant.ShootingParams.kRPMMap.getInterpolated(new InterpolatingDouble(vision.ty)).value + RPM_OFFSET;
     }
 
     /** Yarışma TeleOp'ları ve OtonomTemel.atisYap: Limelight ile nişan (aimTurn) + kilitlenince at. */
+    /** Kapı açıldığı andaki hız: seri atış boyunca sabit kalır (tag kaybolunca ty=0 olup RPM değişmesin). */
+    private static double atisRPM = 0.0;
+
     public static void setShootSystem() {
         aiming = vision.tv;
         aimTurn = getAimTurn();
-        shoot(targetRPM(), manualMode || isLocked());
+        // 14 Ara: kilit sadece kapı açılmadan önce aranır. Kapı açıldıktan sonra tag kaybolsa da
+        // (ters ışık) besleme devam eder ve hız kapının açıldığı andaki değerde kalır.
+        if (!isShooting || !gateReleased) atisRPM = targetRPM();
+        boolean lockOk = manualMode || gateReleased || isLocked();
+        shoot(atisRPM, lockOk);
     }
 
     /** FieldCentric TeleOp: nişanı TargetLock yapar, allowFeed = hedefe kilitli. */
@@ -184,7 +239,9 @@ public class Superstructure {
             shootTimer.reset(); // tuşa ilk basıldığı an: geri çekme başlar
             pressStarted = false;
             gateReleased = false;
+            oturdu = false;
             pulseOpen = false;
+            sonKilitsizAcma = false;
             pulseTimer.reset();
         }
         isShooting = true;
@@ -206,20 +263,51 @@ public class Superstructure {
                 pressStarted = true;
                 pressTimer.reset();
             }
-            feeder.setFeederMotor(PRESS_FEEDER_POWER);
-            intake.setIntakeMotor(PRESS_INTAKE_POWER);
-            // Hız geldi + kilitli + toplar yeterince bastırıldı: kapıyı aç
-            if (ready && pressTimer.seconds() >= PRESS_SEC) {
+            if (KAPI_ONCE_AC) {
+                // 17 Ara TEST: kapı kapalıyken toplar kapıya bastırılmaz, feeder + intake bekler
+                feeder.setFeederMotor(0.0);
+                intake.setIntakeMotor(0.0);
+            } else {
+                // 14 Ara: kapı kapalıyken de seri beslemeyle aynı güç (FEED_*), D-pad ayarı ikisini birden değiştirir
+                feeder.setFeederMotor(FEED_FEEDER_POWER);
+                intake.setIntakeMotor(feedIntakePower());
+            }
+            // Hız hedefe oturdu mu? (sıkı tolerans içinde KAPI_ACMA_STABIL_SN boyunca kalmalı)
+            boolean sikiTolerans = Math.abs(flywheel.getShooterRPM() - flywheel.getTarget()) <= KAPI_ACMA_TOL_RPM;
+            if (sikiTolerans && lockOk) {
+                if (!oturdu) { oturdu = true; oturmaTimer.reset(); }
+            } else {
+                oturdu = false;
+            }
+            boolean hizOturdu = oturdu && oturmaTimer.seconds() >= KAPI_ACMA_STABIL_SN;
+            boolean bekledi = pressTimer.seconds() >= KAPI_ACMA_MAX_BEKLEME_SN && ready; // güvenlik: hiç oturmazsa
+            // 15 Ara: kilit hiç gelmezse (tag yok / nişan oturmuyor) sürücü R1'i tuttuğu sürece bir süre sonra yine at
+            boolean kilitsiz = KILITSIZ_KAPI_ACMA_SN > 0 && pressTimer.seconds() >= KILITSIZ_KAPI_ACMA_SN
+                    && flywheel.IsAtSetpoint();
+            if (kilitsiz && !hizOturdu && !bekledi) sonKilitsizAcma = true;
+            bekledi = bekledi || kilitsiz;
+            // Hız oturdu + kilitli + toplar yeterince bastırıldı: kapıyı aç
+            if ((hizOturdu || bekledi) && pressTimer.seconds() >= PRESS_SEC) {
                 gateReleased = true;
+                sonBeklemeSn = pressTimer.seconds();
+                kapiAcikTimer.reset(); // 17 Ara: kapı şimdi açılıyor
             }
         }
 
         if (!PULSE_MODE && gateReleased) {
-            // 3) Kapı açık; flywheel hazır oldukça besle
+            // 3) Kapı açık; flywheel hazır oldukça besle (hız hedefin fazla üstündeyse bekle)
             gate.open();
-            if (ready) {
+            double hizFarki = flywheel.getShooterRPM() - flywheel.getTarget();
+            boolean fazlaHizli = BESLEME_UST_SINIR_RPM > 0 && hizFarki > BESLEME_UST_SINIR_RPM;
+            boolean fazlaYavas = BESLEME_ALT_SINIR_RPM > 0 && hizFarki < -BESLEME_ALT_SINIR_RPM; // 0 = kapalı
+            boolean derinDusus = ARALIKSIZ_ALT_SINIR_RPM > 0 && hizFarki < -ARALIKSIZ_ALT_SINIR_RPM;
+            boolean sicrama = ARALIKSIZ_UST_SINIR_RPM > 0 && hizFarki > ARALIKSIZ_UST_SINIR_RPM;
+            boolean besle = ARALIKSIZ_BESLEME ? (!derinDusus && !sicrama) : (!fazlaYavas && !fazlaHizli);
+            // 17 Ara TEST: kapı yeni açıldıysa önce tam açılsın, KAPI_ONCE_GECIKME_SN sonra beslemeye başla
+            boolean kapiAciliyor = KAPI_ONCE_AC && kapiAcikTimer.seconds() < KAPI_ONCE_GECIKME_SN;
+            if (!kapiAciliyor && lockOk && besle) {
                 feeder.setFeederMotor(FEED_FEEDER_POWER);
-                intake.setIntakeMotor(FEED_INTAKE_POWER);
+                intake.setIntakeMotor(feedIntakePower());
             } else {
                 feeder.setFeederMotor(0.0);
                 intake.setIntakeMotor(0.0);
@@ -294,8 +382,8 @@ public class Superstructure {
         isIntaking = true;
         isReversing = false;
         endShot();
-        intake.setIntakeMotor(0.9);
-        feeder.setFeederMotor(0.9);
+        intake.setIntakeMotor(ALIS_INTAKE_POWER);
+        feeder.setFeederMotor(ALIS_FEEDER_POWER);
     }
 
     public static void reverseIntake() {
