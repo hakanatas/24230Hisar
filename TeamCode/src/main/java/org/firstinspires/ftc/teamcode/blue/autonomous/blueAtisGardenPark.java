@@ -8,21 +8,21 @@ import org.firstinspires.ftc.teamcode.subsystems.Superstructure;
 
 import java.util.Locale;
 
-// 17 Ara: redAtisGardenPark otonomunun MAVİ kopyası. Sadece isim, kirmiziIttifak() = false ve tag ID'leri değişti.
-// Koordinat ve açılar kırmızıyla AYNI (OtonomTemel aynalamaz). Mavi sepet tag'leri: 38-41 ve 42-45.
-@Autonomous(name = "blueAtisGardenPark", group = "Autonomous")
-public class blueAtisGardenPark extends OtonomTemel {
+// 18 Ara: redAtisGardenPark otonomunun MAVİ kopyası. Değişenler: isim, kirmiziIttifak() = false ve tag ID'leri
+// (mavi sepet: 38-41 ve 42-45). Koordinat ve açılar kırmızıyla AYNI (OtonomTemel aynalamaz).
+@Autonomous(name = "\uD83D\uDD35AtisGardenPark", group = "Autonomous")
+public class blueAtisGardenPark extends OtonomTemel {   // 17 Ara: redTipGarden'ın kopyası
 
     // topFirlat hızları (RPM). Başlangıç değerleri yarışmadaki RPM tablosundan (Constant.kRPMMap):
     // uzak atış 1845, yakın atış 1740 (10 Ara kV düzeltmesi: eski 1780 / 1680 ile aynı gerçek hız). Toplar kısa düşerse artır, uzun giderse azalt.
     private static final double UZAK_RPM  = 1830;  // 16 Ara: -100 (redTipFlower ile aynı düşüş). 15 Ara: 1930
-    private static final double YAKIN_RPM = 1770;  // 16 Ara: redTipFlower hızı (1880 idi)
+    private static final double YAKIN_RPM = 1820;  // 16 Ara: redTipFlower hızı (1880 idi)
     private static final double ORTA_RPM  = (YAKIN_RPM+ UZAK_RPM) / 2;  // başlangıçtan (56, 10) atış
 
 
     @Override
     protected Pose baslangicPozu() {
-        return poz(7, 16, 0);   // x, y (inç), açı (derece)
+        return poz(7, 15.35, 0);   // x, y (inç), açı (derece)
     }
 
     @Override
@@ -32,26 +32,38 @@ public class blueAtisGardenPark extends OtonomTemel {
 
     @Override
     protected void otonom() {
-      //  bekle(8);
-        konumaGit(40,11,67);
-        tagBekle(38,39,40,41, 42,43,44,45).timeout(15);
+        bekle(10);
+        konumaGit(40,12,67);
+        tagBekle( 42,43,44,45).timeout(15);
         double ilkAtisBasi = -1;   // 17 Ara: ilk atışın başladığı an (otonomun kaçıncı saniyesi); -1 = atış yok
         if (ulastiMi()) {
-            // Tag gördü: (40,18)'den at, (6,18)'de top al, (40,18)'den tekrar at
-            ilkAtisBasi = gecenSure();   // 17 Ara: ilk atış şimdi başlıyor
-            bekle(0.5);
+            if (gecenSure() <20) {
+                // Tag gördü: (40,18)'den at, (6,18)'de top al, (40,18)'den tekrar at
+                ilkAtisBasi = gecenSure();   // 17 Ara: ilk atış şimdi başlıyor
+                bekle(0.5);
+                teleopGibiTopFirlat(1820,2);   // kapılı atış (18 Ara: TeleOp gibi atış denendi, geri alındı)
+                konumaGit(40,18,67);
+                aciyaDon(270);
+                konumaGit(8,18,270,1).hiz(1);
+                intakeBaslat();
+                konumaGit(4,10,270,1).hiz(1);
+                konumaGit(4,20,270,0.5).hiz(1);
+                //atış için konuma gidiyor
+                konumaGit(40,11,67,2).hiz(1);
+                intakeDurdur();
+                teleopGibiTopFirlat(1820,2);  // kapılı atış (18 Ara: TeleOp gibi atış denendi, geri alındı)
+                konumaGit(10,93,0).hiz(1);
 
-            kapiliTopFirlat(YAKIN_RPM,2);   // kapı kapalı, hıza gelince tek tek atar (17 Ara: teleop gibi atış denendi, geri alındı)
-            aciyaDon(270);
-            konumaGit(8,18,270,1).hiz(1);
-            intakeBaslat();
+            } else {
 
-            konumaGit(4,10,270,1).hiz(1);
-            konumaGit(4,20,270,0.5).hiz(1);
-            konumaGit(4,10,270,0.5).hiz(1);
             }
-        konumaGit(10,93,0).hiz(1);
-        intakeDurdur();
+
+        }
+        else {
+            intakeDurdur();
+            konumaGit(10,93,0).hiz(1);
+
+        }
 
         // 17 Ara: ilk atıştan parka varışa kadar geçen süre. Ekranda otonom bitince de kalır.
         double parkaVaris = gecenSure();

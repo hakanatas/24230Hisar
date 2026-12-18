@@ -62,6 +62,11 @@ public abstract class OtonomTemel extends LinearOpMode {
     /** 17 Ara: otonomda top alırken (intakeBaslat) intake gücü (0..1). TeleOp L1 gücü ayrı: Superstructure.ALIS_INTAKE_POWER (0.9). */
     public static double OTONOM_INTAKE_GUCU = 1.0;
     public static double OTONOM_FEEDER_EKSIK = 0.0; // 16 Ara: teleop 0.7/0.65 oldu, otonom da aynı (önceki otonom 0.7/0.6 ile neredeyse aynı)
+    /** 18 Ara: otonom atışta (teleopGibiTopFirlat / topFirlat) kapı açıkken feeder ve intake gücü.
+     *  TeleOp'un FEED_FEEDER_POWER / FEED_INTAKE_POWER (0.55 / 0.45) değerlerinden bağımsız; atış bitince TeleOp değerleri geri gelir.
+     *  kapiliTopFirlat bunları kullanmaz (o Superstructure.PULSE_PRESS_* ile bastırır). */
+    public static double OTONOM_ATIS_FEEDER_GUCU = 0.7;
+    public static double OTONOM_ATIS_INTAKE_GUCU = 0.6;
 
     /** Otonomda robotun son konumu (TeleOp başlangıcında kullanılır). */
     public static Pose sonPoz = new Pose(0, 0, 0);
@@ -663,7 +668,7 @@ public abstract class OtonomTemel extends LinearOpMode {
         boolean eskiPulse = Superstructure.PULSE_MODE;
         Superstructure.PULSE_MODE = kapili; // true ise kapı kapatarak tek tek atar
         double eskiFeeder = Superstructure.FEED_FEEDER_POWER;
-        Superstructure.FEED_FEEDER_POWER = Math.max(0.0, eskiFeeder - OTONOM_FEEDER_EKSIK);
+        Superstructure.FEED_FEEDER_POWER = OTONOM_ATIS_FEEDER_GUCU; // 18 Ara: otonoma özel (TeleOp 0.55 kalır)
         boolean eskiAraliksiz = Superstructure.ARALIKSIZ_BESLEME;
         double eskiUstSinir = Superstructure.ARALIKSIZ_UST_SINIR_RPM;
         Superstructure.ARALIKSIZ_UST_SINIR_RPM = OTONOM_ARALIKSIZ_UST_SINIR_RPM;
@@ -671,7 +676,7 @@ public abstract class OtonomTemel extends LinearOpMode {
         Superstructure.KAPI_ONCE_AC = kapiOnce; // 17 Ara: sadece teleopGibiTopFirlat'ta true (kapı önce açılır, 0.2 sn sonra besler)
         // 16 Ara: otonom da teleop gibi aralıksız (±ARALIKSIZ_*_SINIR bandında) besler
         double eskiIntake = Superstructure.FEED_INTAKE_POWER;
-        Superstructure.FEED_INTAKE_POWER = Math.max(0.0, eskiIntake - OTONOM_FEEDER_EKSIK);
+        Superstructure.FEED_INTAKE_POWER = OTONOM_ATIS_INTAKE_GUCU; // 18 Ara: otonoma özel (TeleOp 0.45 kalır)
 
         try {
             while (opModeIsActive() && toplam.seconds() < timeoutSn) {
