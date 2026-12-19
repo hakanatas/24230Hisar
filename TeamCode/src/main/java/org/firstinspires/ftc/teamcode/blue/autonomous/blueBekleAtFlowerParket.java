@@ -23,7 +23,7 @@ public class blueBekleAtFlowerParket extends OtonomTemel {
 
    @Override
    protected void otonom() {
-       tagBekle( 42,43,44,45).timeout(20);   // 10 saniyeye kadar bekle)
+       tagBekle( 38,39,40,41).timeout(20);   // 10 saniyeye kadar bekle)
        if (ulastiMi()) {
            bekle(0.5);
            konumaGit(34,133,299);

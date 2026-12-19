@@ -23,7 +23,7 @@ public class redTeleop extends OpMode {
     private TelemetryManager panels;
     private Follower follower;
     private static final double driveSpeed = 0.9;
-    private static final double turnSpeed = 0.67;
+    private static final double turnSpeed = 0.70;
     private double headingOffset = 0;
     public TimeDelayedBoolean manualModeTimer = new TimeDelayedBoolean();
     public Toggle manualModeTrigger = new Toggle(false);

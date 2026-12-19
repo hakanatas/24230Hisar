@@ -35,7 +35,7 @@ public class blueTipFlowerUzakPark extends OtonomTemel {
     protected void otonom() {
         // 1. atış: (40,18)'den. 17 Ara LL kaydı: tam merkez 64.3° (robot 64.4°, tx +0.1)
         konumaGit(40,10,67.3);
-        teleopGibiTopFirlat(1820,2);
+        teleopGibiTopFirlat(1820,2.4);
 
         // Flower'dan top al
         konumaGit(25,48,180);
@@ -46,22 +46,13 @@ public class blueTipFlowerUzakPark extends OtonomTemel {
 
         // Güvence: 0°'ye dön, mavi sepetin tag'lerini ara (iki yüzü de: 38-41 ve 42-45). Görmezse süre kadar kaybeder.
         aciyaDon(0);
-        sagaKay(10);
-        tagBekle( 42,43,44,45).timeout(0.5);
 
-        if (ulastiMi()) {
-            // Tag gördü: (40,18)'den bir atış daha, sonra (35,118)'de top al
-            konumaGit(40,10,67.3);
-            teleopGibiTopFirlat(1820,2);
-            konumaGit(35,48,90);
-            konumaGit(35,118,90);
-        } else {
             // Tag görmedi: (40,124)'ten at, sonra (48,118)'de top al
             aciyaDon(299);
             konumaGit(34,127,299).hiz(0.8);
             teleopGibiTopFirlat(1820,2);
             aciyaDon(90);
-        }
+
         // İki yolda da aynı: top al, (40,124)'ten at, park et
         konumaGit(48,118,90).hiz(0.8);
         topAl(11);

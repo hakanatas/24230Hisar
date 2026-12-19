@@ -93,7 +93,7 @@ public class Superstructure {
     /** 16 Ara: atışta intake gücü, feeder'dan bağımsız (önce feeder - 0.1 farkıydı). 2. kol D-pad sağ/sol değiştirir. */
     public static double FEED_INTAKE_POWER = 0.6; // 17 Ara: 0.65 -> 0.5 -> 0.45 (TeleOp atış). 16 Ara: sahada iyi çalışan değer 0.65
     /** L1 (top alma) sırasında intake ve feeder gücü. */
-    public static double ALIS_INTAKE_POWER = 0.9;
+    public static double ALIS_INTAKE_POWER = 0.95;
     public static double ALIS_FEEDER_POWER = 0.9;
 
     /** Atış (seri besleme) sırasındaki intake gücü. */
