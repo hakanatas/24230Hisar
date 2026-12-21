@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.lib;
 
+import com.bylazar.telemetry.PanelsTelemetry;
+import com.bylazar.telemetry.TelemetryManager;
 import com.pedropathing.api.Paths;
 import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.follower.Follower;
@@ -8,6 +10,10 @@ import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
+
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
 
 import org.firstinspires.ftc.teamcode.subsystems.Superstructure;
 import org.firstinspires.ftc.teamcode.subsystems.light.Light;
@@ -26,11 +32,41 @@ public abstract class OtonomTemel extends LinearOpMode {
     /** Dönüşte bu kadar dereceye yaklaşınca "tamam" sayılır. */
     public static double DONUS_TOLERANS_DERECE = 3.0;
     /** Besleme başladıktan sonra kaç saniye top atılsın. */
-    public static double ATIS_SURESI_SN = 1.4;
+    public static double ATIS_SURESI_SN = 1.5; // 15 Ara: 1.4 -> 1.5 (seri besleme)
     /** Limelight hedefe kilitlenemezse bu kadar saniye sonra kilitsiz atış yapılır. */
-    public static double KILITSIZ_ATIS_SN = 3.0;
+    public static double KILITSIZ_ATIS_SN = 3.0; // 16 Ara: kayıt otonomu için Limelight'a kilitlenme süresi bol kalsın
+    /**
+     * Sürüşte varsayılan hız (0..1). 1 = Pedro'nun izin verdiği en yüksek hız.
+     * Bir adıma özel hız için:  konumaGit(40, 120, 300).hiz(0.5);
+     */
+    public static double VARSAYILAN_HIZ = 0.8;
+    /** Sürüşte izin verilen en yüksek hız (0..1). .hiz(1.0) yazılsa bile bunu geçmez. */
+    public static double EN_YUKSEK_HIZ = 0.8;
     /** Intake kolunun inip kalkması için beklenen süre. */
     public static double KOL_HAREKET_SURESI_SN = 0.4;
+    /**
+     * true: otonomdaki atışlar (topFirlat, atisYap) KAPILI DARBE besleme ile yapılır. Kapı her topta
+     * kapanır, flywheel toparlanınca kısa açılır; toplar tek tek ve aynı hızda gider. Daha isabetli ama
+     * daha yavaş: atış süresini (topFirlat'ın 2. parametresi) 4 top için ~2.5 sn yap.
+     * TeleOp'u etkilemez: atış bitince eski ayara döner. Ayarlar: Superstructure.PULSE_*.
+     */
+    public static boolean OTONOM_KAPILI_ATIS = false; // 15 Ara: kapatıldı, otonom da TeleOp gibi seri besler
+
+    /** 15 Ara: otonom atışta feeder gücü TeleOp'takinden (Superstructure.FEED_FEEDER_POWER) bu kadar düşük.
+     *  Feeder ve intake ikisi de bu kadar düşer: teleop 0.9/0.8 -> otonom 0.7/0.6. Atış bitince eski güce döner. */
+    /** 17 Ara: otonom atışta seri besleme, hız hedefin bu kadar (RPM) üstüne çıkınca durur (teleop'ta
+     *  Superstructure.ARALIKSIZ_UST_SINIR_RPM = 50). redTipFlower 2. atışta 2 top uzun gitti: 1780 hedefte ölçüm
+     *  1828.6 (+48.6) iken de besliyordu. 25 ile 1800'de (+20) besler, 1828.6'da bekler. Atış bitince eski değere döner. */
+    public static double OTONOM_ARALIKSIZ_UST_SINIR_RPM = 25.0;
+
+    /** 17 Ara: otonomda top alırken (intakeBaslat) intake gücü (0..1). TeleOp L1 gücü ayrı: Superstructure.ALIS_INTAKE_POWER (0.9). */
+    public static double OTONOM_INTAKE_GUCU = 1.0;
+    public static double OTONOM_FEEDER_EKSIK = 0.0; // 16 Ara: teleop 0.7/0.65 oldu, otonom da aynı (önceki otonom 0.7/0.6 ile neredeyse aynı)
+    /** 18 Ara: otonom atışta (teleopGibiTopFirlat / topFirlat) kapı açıkken feeder ve intake gücü.
+     *  TeleOp'un FEED_FEEDER_POWER / FEED_INTAKE_POWER (0.55 / 0.45) değerlerinden bağımsız; atış bitince TeleOp değerleri geri gelir.
+     *  kapiliTopFirlat bunları kullanmaz (o Superstructure.PULSE_PRESS_* ile bastırır). */
+    public static double OTONOM_ATIS_FEEDER_GUCU = 0.7;
+    public static double OTONOM_ATIS_INTAKE_GUCU = 0.6;
 
     /** Otonomda robotun son konumu (TeleOp başlangıcında kullanılır). */
     public static Pose sonPoz = new Pose(0, 0, 0);
@@ -76,6 +112,7 @@ public abstract class OtonomTemel extends LinearOpMode {
     public static final class Adim {
         private final AdimIsi is;
         private double timeoutSn;
+        private double hiz = Double.NaN; // NaN = VARSAYILAN_HIZ
 
         private Adim(AdimIsi is, double varsayilanTimeoutSn) {
             this.is = is;
@@ -87,10 +124,29 @@ public abstract class OtonomTemel extends LinearOpMode {
             this.timeoutSn = saniye;
             return this;
         }
+
+        /**
+         * Sürüş adımının hızı (0..1). Verilmezse VARSAYILAN_HIZ kullanılır, EN_YUKSEK_HIZ'ı geçmez.
+         * Örnek:  konumaGit(40, 120, 300).hiz(0.5);      // yarı hızla git
+         *         konumaGit(40, 120, 300, 3).hiz(0.4);   // 3 sn zaman aşımı + 0.4 hız
+         * Dönme / atış / bekleme adımlarında etkisi yoktur.
+         */
+        public Adim hiz(double hiz) {
+            this.hiz = hiz;
+            return this;
+        }
     }
+
+    /** 17 Ara: son tagBekle sonucu, otonom boyunca ekranda kalır (tag kontrolü neden tutmadı görmek için). */
+    private String sonTagKontrolu = "-";
+    private String sonGorulenTaglar = "-";
+    /** 17 Ara: ekrandaTut() ile yazılan satırlar; otonom boyunca ve bittikten sonra da ekranda kalır. */
+    private final Map<String, String> kaliciSatirlar = new LinkedHashMap<>();
 
     private Adim bekleyenAdim = null;
     private boolean sonAdimUlasti = true;
+    /** Şu an çalışan adımın hızı (gitIc kullanır). */
+    private double aktifHiz = 1.0;
 
     /** Yeni adımı sıraya koyar (önce bekleyen adımı çalıştırır). */
     private Adim adimEkle(double varsayilanTimeoutSn, AdimIsi is) {
@@ -104,7 +160,20 @@ public abstract class OtonomTemel extends LinearOpMode {
         if (bekleyenAdim == null) return;
         Adim adim = bekleyenAdim;
         bekleyenAdim = null;
+        aktifHiz = Double.isNaN(adim.hiz) ? VARSAYILAN_HIZ : adim.hiz;
         sonAdimUlasti = adim.is.calistir(adim.timeoutSn);
+    }
+
+    private final ElapsedTime otonomSaati = new ElapsedTime();
+
+    /**
+     * Başlat'a basıldığından beri geçen süre (saniye).
+     * Önce bekleyen adımı çalıştırır, yani değer o adım bittiği anın süresidir.
+     * Örnek: if (gecenSure() < 20) { ... zaman var, bir tur daha ... }
+     */
+    public double gecenSure() {
+        bekleyeniCalistir();
+        return otonomSaati.seconds();
     }
 
     public boolean ulastiMi() {
@@ -139,6 +208,8 @@ public abstract class OtonomTemel extends LinearOpMode {
         }
         if (isStopRequested()) return;
 
+        otonomSaati.reset(); // Başlat'a basıldı: süre 0'dan başlar
+        AtisKayit.basla(getClass().getSimpleName()); // 16 Ara: Limelight'lı atış kaydı
         otonom();
         bekleyeniCalistir(); // son adım
 
@@ -255,6 +326,25 @@ public abstract class OtonomTemel extends LinearOpMode {
     }
 
     /**
+     * 16 Ara: Limelight ile nişan + RPM tablosu; tag KİLİTLENEMEZSE (ters ışık) KILITSIZ_ATIS_SN sonra
+     * robot o an nereye bakıyorsa oraya yedekRpm ile atar (topFirlat gibi). Her atış AtisKayit'a yazılır.
+     * Örnek: konumaGit(60, 14, 90); atisYap(1.5, 1770);
+     */
+    public Adim atisYap(final double atisSuresiSn, final double yedekRpm) {
+        return adimEkle(ATIS_ZAMAN_ASIMI_SN, new AdimIsi() {
+            public boolean calistir(double timeoutSn) {
+                double eskiRpm = Superstructure.RPM;
+                Superstructure.RPM = yedekRpm; // yedek planda (manualMode) kullanılan hız
+                try {
+                    return atisIc(atisSuresiSn, timeoutSn);
+                } finally {
+                    Superstructure.RPM = eskiRpm;
+                }
+            }
+        });
+    }
+
+    /**
      * Limelight'a / AprilTag'e HİÇ bakmadan, robot nereye bakıyorsa oraya verilen hızla atar.
      * Ters ışıkta tag görünmese bile çalışır. Robotu doğru açıya önce konumaGit/aciyaDon ile çevir.
      *
@@ -267,7 +357,7 @@ public abstract class OtonomTemel extends LinearOpMode {
     public Adim topFirlat(final double hiz, final double saniye) {
         return adimEkle(ATIS_ZAMAN_ASIMI_SN, new AdimIsi() {
             public boolean calistir(double timeoutSn) {
-                return topFirlatIc(hiz, saniye, timeoutSn);
+                return topFirlatIc(hiz, saniye, timeoutSn, OTONOM_KAPILI_ATIS, false);
             }
         });
     }
@@ -275,6 +365,41 @@ public abstract class OtonomTemel extends LinearOpMode {
     /** topFirlat(hiz, saniye) ile aynı, son parametre zaman aşımı (saniye). */
     public Adim topFirlat(double hiz, double saniye, double timeoutSn) {
         return topFirlat(hiz, saniye).timeout(timeoutSn);
+    }
+
+    /**
+     * 16 Ara: KAPILI topFirlat (Limelight yok). Kapı kapalıyken toplar kapıya dayanır; flywheel istenen hıza
+     * (Superstructure.PULSE_RPM_TOL içine) gelince kapı kısa açılır, feeder durur, sadece öndeki top gider.
+     * Kapı kapanır, hız yine oturunca sıradaki top. Toplar TEK TEK ve hep aynı hızda gider: daha yavaş ama daha stabil.
+     * Ayarlar: Superstructure.PULSE_* (sadece kapılı atışta kullanılır, TeleOp'u etkilemez).
+     *
+     * Örnek:  konumaGit(40, 18, 60);
+     *         kapiliTopFirlat(1770, 2.5);   // 1770 RPM, ilk top atıldıktan sonra 2.5 sn tek tek at
+     */
+    public Adim kapiliTopFirlat(final double hiz, final double saniye) {
+        return adimEkle(ATIS_ZAMAN_ASIMI_SN, new AdimIsi() {
+            public boolean calistir(double timeoutSn) {
+                return topFirlatIc(hiz, saniye, timeoutSn, true, false);
+            }
+        });
+    }
+
+    /**
+     * 17 Ara TEST: TeleOp'taki GÜNCEL atış şekli (Limelight yok, sabit RPM):
+     * kapı kapalıyken feeder + intake durur (toplar kapıya bastırılmaz), hız oturunca kapı açılır,
+     * Superstructure.KAPI_ONCE_GECIKME_SN (0.2 sn) sonra feeder + intake başlar ve toplar ARALIKSIZ beslenir.
+     * Saniye, kapı açıldığı andan sayılır (0.2 sn bekleme de içinde).
+     * İyi olmazsa geri almak için: teleopGibiTopFirlat -> kapiliTopFirlat
+     *
+     * Örnek:  konumaGit(40, 18, 64.3);
+     *         teleopGibiTopFirlat(1770, 2);
+     */
+    public Adim teleopGibiTopFirlat(final double hiz, final double saniye) {
+        return adimEkle(ATIS_ZAMAN_ASIMI_SN, new AdimIsi() {
+            public boolean calistir(double timeoutSn) {
+                return topFirlatIc(hiz, saniye, timeoutSn, false, true);
+            }
+        });
     }
 
     // =====================================================================
@@ -307,6 +432,7 @@ public abstract class OtonomTemel extends LinearOpMode {
     public void intakeBaslat() {
         bekleyeniCalistir();
         Superstructure.startIntake();
+        Superstructure.intake.setIntakeMotor(OTONOM_INTAKE_GUCU); // 17 Ara: otonomda 1.0 (TeleOp 0.9 kalır)
     }
 
     /** Intake'i ve feeder'ı durdurur. */
@@ -361,6 +487,54 @@ public abstract class OtonomTemel extends LinearOpMode {
         });
     }
 
+    /**
+     * Verilen AprilTag'lerden birini görene kadar olduğu yerde bekler.
+     * Varsayılan: sınırsız bekler. Süre sınırı için: tagBekle(34,35,36,37).timeout(3);
+     * Gördüyse ulastiMi() true, süre dolduysa false döner:
+     *     tagBekle(34,35,36,37).timeout(3);
+     *     if (ulastiMi()) { ... gördü ... } else { ... görmedi ... }
+     * ID yazmazsan HERHANGİ bir tag'i bekler:  tagBekle().timeout(1);
+     */
+    public Adim tagBekle(final int... idler) {
+        return adimEkle(ZAMAN_ASIMI_YOK, new AdimIsi() {
+            public boolean calistir(double timeoutSn) {
+                ElapsedTime sure = new ElapsedTime();
+                sonGorulenTaglar = "-";
+                while (opModeIsActive() && sure.seconds() < timeoutSn) {
+                    donguBasi();
+                    boolean gordu = idler.length == 0
+                            ? Superstructure.vision.seesAnyTag()
+                            : Superstructure.vision.seesTag(idler);
+                    if (gordu) {
+                        sonTagKontrolu = String.format(Locale.US, "GÖRDÜ %.1f sn (görülen: %s)",
+                                sure.seconds(), Superstructure.vision.allTagIds);
+                        donguSonu();
+                        return true;
+                    }
+                    if (!"-".equals(Superstructure.vision.allTagIds)) {
+                        sonGorulenTaglar = Superstructure.vision.allTagIds;
+                    }
+                    telemetry.addData("tag bekleniyor", "%.1f sn", sure.seconds());
+                    donguSonu();
+                }
+                // 17 Ara: aranan tag gelmedi; o sürede BAŞKA tag görüldüyse ekranda kalsın (hangi ID'yi eklemeli?)
+                sonTagKontrolu = "GÖRMEDİ (bu sürede görülen başka tag'ler: " + sonGorulenTaglar + ")";
+                return false;
+            }
+        });
+    }
+
+    /**
+     * 17 Ara: ekrana, otonom boyunca (ve otonom bittikten sonra da) kalan bir satır yazar.
+     * Önce sıradaki adımı çalıştırır, yani satır o adım bittiği anda yazılır.
+     * Aynı başlıkla tekrar çağırılırsa satır güncellenir. Örnek:
+     *     ekrandaTut("parka varış", "12.3 sn");
+     */
+    public void ekrandaTut(String baslik, String deger) {
+        bekleyeniCalistir();
+        kaliciSatirlar.put(baslik, deger);
+    }
+
     /** Derece cinsinden kolayca konum yazmak için: poz(56, 7, 90) */
     public static Pose poz(double x, double y, double derece) {
         return new Pose(x, y, Math.toRadians(derece));
@@ -377,6 +551,14 @@ public abstract class OtonomTemel extends LinearOpMode {
             return donIc(Math.toDegrees(hedef.heading()), timeoutSn);
         }
         Path yol = Paths.line(baslangic, hedef).linear(baslangic, hedef);
+        double hiz = Math.max(0.05, Math.min(Math.min(1.0, EN_YUKSEK_HIZ), aktifHiz));
+        if (hiz < 1.0) {
+            // Hız sınırı (inç/sn): en yüksek ileri hızın 'hiz' katı. Sadece bu yol için geçerli.
+            double sinirInSn = hiz * Constants.foresightConfig.maxAchievableForwardVelocity.get();
+            yol = yol.with(
+                    Constants.foresightConfig.maxPathSpeed.at(sinirInSn),
+                    Constants.foresightConfig.maxVelocityConstraint.at(sinirInSn));
+        }
         follower.follow(yol);
 
         ElapsedTime sure = new ElapsedTime();
@@ -426,7 +608,20 @@ public abstract class OtonomTemel extends LinearOpMode {
         boolean eskiManualMode = Superstructure.manualMode;
         // Kısa timeout verilirse yedek plan daha erken devreye girsin.
         double kilitsizAtisSn = Math.min(KILITSIZ_ATIS_SN, timeoutSn * 0.5);
+        boolean eskiPulse = Superstructure.PULSE_MODE;
+        Superstructure.PULSE_MODE = OTONOM_KAPILI_ATIS;
+        double eskiFeeder = Superstructure.FEED_FEEDER_POWER;
+        Superstructure.FEED_FEEDER_POWER = Math.max(0.0, eskiFeeder - OTONOM_FEEDER_EKSIK);
+        boolean eskiAraliksiz = Superstructure.ARALIKSIZ_BESLEME;
+        double eskiUstSinir = Superstructure.ARALIKSIZ_UST_SINIR_RPM;
+        Superstructure.ARALIKSIZ_UST_SINIR_RPM = OTONOM_ARALIKSIZ_UST_SINIR_RPM;
+        boolean eskiKapiOnce = Superstructure.KAPI_ONCE_AC;
+        Superstructure.KAPI_ONCE_AC = false; // 17 Ara: kapı-önce-aç testi sadece TeleOp'ta; otonom eski davranışla atar
+        // 16 Ara: otonom da teleop gibi aralıksız (±ARALIKSIZ_*_SINIR bandında) besler
+        double eskiIntake = Superstructure.FEED_INTAKE_POWER;
+        Superstructure.FEED_INTAKE_POWER = Math.max(0.0, eskiIntake - OTONOM_FEEDER_EKSIK);
 
+        try {
         while (opModeIsActive() && toplam.seconds() < timeoutSn) {
             donguBasi();
 
@@ -447,6 +642,12 @@ public abstract class OtonomTemel extends LinearOpMode {
             if (besliyor && !beslemeBasladi) {
                 beslemeBasladi = true;
                 besleme.reset();
+                // 16 Ara: Limelight robotu hedefe çevirdi, atış başlıyor: konum/açı/RPM'i kaydet
+                Pose p = follower.pose();
+                AtisKayit.kaydet(p.x(), p.y(), AtisKayit.aci0_360(Math.toDegrees(p.heading())),
+                        Superstructure.flywheel.getTarget(), !Superstructure.manualMode,
+                        Superstructure.vision.tx, Superstructure.vision.ty, Superstructure.vision.tyMesafeCm(),
+                        atisSuresiSn);
             }
             if (beslemeBasladi && besleme.seconds() > atisSuresiSn) {
                 tamamlandi = true;
@@ -454,6 +655,14 @@ public abstract class OtonomTemel extends LinearOpMode {
             }
 
             donguSonu();
+        }
+        } finally {
+            Superstructure.PULSE_MODE = eskiPulse;
+            Superstructure.FEED_FEEDER_POWER = eskiFeeder;
+            Superstructure.FEED_INTAKE_POWER = eskiIntake;
+            Superstructure.ARALIKSIZ_BESLEME = eskiAraliksiz;
+            Superstructure.ARALIKSIZ_UST_SINIR_RPM = eskiUstSinir;
+            Superstructure.KAPI_ONCE_AC = eskiKapiOnce;
         }
 
         Superstructure.stopSystem();
@@ -463,25 +672,50 @@ public abstract class OtonomTemel extends LinearOpMode {
     }
 
     /** topFirlat döngüsü: Limelight yok, sabit RPM. Atış süresi tamamlanırsa true, zaman aşımında false. */
-    private boolean topFirlatIc(double hiz, double atisSuresiSn, double timeoutSn) {
+    private boolean topFirlatIc(double hiz, double atisSuresiSn, double timeoutSn, boolean kapili, boolean kapiOnce) {
         ElapsedTime toplam = new ElapsedTime();
         ElapsedTime besleme = new ElapsedTime();
         boolean beslemeBasladi = false;
         boolean tamamlandi = false;
-        follower.hold(follower.pose()); // atış boyunca olduğu yerde ve açıda dursun
+        // 17 Ara: eskiden burada follower.hold(follower.pose()) vardı: robot konumaGit/aciyaDon'un hedef açısına
+        // tam oturmadan atış başlarsa O ANKİ açıyı (örn. 292.4) kilitliyordu. Artık döngüde driveOrHold çağrılıyor:
+        // Pedro zaten hedefi tutuyorsa (konumaGit/aciyaDon sonrası) hedef açıyı tutmaya devam eder, tutmuyorsa olduğu yerde durur.
+        // (Limelight'lı atisYap da böyle çalışıyor; kayıttaki açılar bu yüzden tam hedef açı çıkıyordu.)
+        boolean eskiPulse = Superstructure.PULSE_MODE;
+        Superstructure.PULSE_MODE = kapili; // true ise kapı kapatarak tek tek atar
+        double eskiFeeder = Superstructure.FEED_FEEDER_POWER;
+        Superstructure.FEED_FEEDER_POWER = OTONOM_ATIS_FEEDER_GUCU; // 18 Ara: otonoma özel (TeleOp 0.55 kalır)
+        boolean eskiAraliksiz = Superstructure.ARALIKSIZ_BESLEME;
+        double eskiUstSinir = Superstructure.ARALIKSIZ_UST_SINIR_RPM;
+        Superstructure.ARALIKSIZ_UST_SINIR_RPM = OTONOM_ARALIKSIZ_UST_SINIR_RPM;
+        boolean eskiKapiOnce = Superstructure.KAPI_ONCE_AC;
+        Superstructure.KAPI_ONCE_AC = kapiOnce; // 17 Ara: sadece teleopGibiTopFirlat'ta true (kapı önce açılır, 0.2 sn sonra besler)
+        // 16 Ara: otonom da teleop gibi aralıksız (±ARALIKSIZ_*_SINIR bandında) besler
+        double eskiIntake = Superstructure.FEED_INTAKE_POWER;
+        Superstructure.FEED_INTAKE_POWER = OTONOM_ATIS_INTAKE_GUCU; // 18 Ara: otonoma özel (TeleOp 0.45 kalır)
 
-        while (opModeIsActive() && toplam.seconds() < timeoutSn) {
-            donguBasi();
-            Superstructure.setShootSystem(hiz, true);
-            if (Superstructure.isFeeding() && !beslemeBasladi) {
-                beslemeBasladi = true;
-                besleme.reset();
+        try {
+            while (opModeIsActive() && toplam.seconds() < timeoutSn) {
+                donguBasi();
+                ManualDrive.driveOrHold(follower, DrivePowers.zero()); // atış boyunca hedef konum/açıda dursun
+                Superstructure.setShootSystem(hiz, true);
+                if (Superstructure.isFeeding() && !beslemeBasladi) {
+                    beslemeBasladi = true;
+                    besleme.reset();
+                }
+                if (beslemeBasladi && besleme.seconds() > atisSuresiSn) {
+                    tamamlandi = true;
+                    break;
+                }
+                donguSonu();
             }
-            if (beslemeBasladi && besleme.seconds() > atisSuresiSn) {
-                tamamlandi = true;
-                break;
-            }
-            donguSonu();
+        } finally {
+            Superstructure.PULSE_MODE = eskiPulse; // TeleOp eski ayarla devam etsin
+            Superstructure.FEED_FEEDER_POWER = eskiFeeder;
+            Superstructure.FEED_INTAKE_POWER = eskiIntake;
+            Superstructure.ARALIKSIZ_BESLEME = eskiAraliksiz;
+            Superstructure.ARALIKSIZ_UST_SINIR_RPM = eskiUstSinir;
+            Superstructure.KAPI_ONCE_AC = eskiKapiOnce;
         }
 
         Superstructure.stopSystem();
@@ -510,15 +744,32 @@ public abstract class OtonomTemel extends LinearOpMode {
         Superstructure.periodic();
         Superstructure.write();
 
+        telemetry.addData("süre", "%.1f sn", otonomSaati.seconds());
+        for (Map.Entry<String, String> satir : kaliciSatirlar.entrySet()) {   // 17 Ara: ekrandaTut()
+            telemetry.addData(satir.getKey(), satir.getValue());
+        }
         telemetry.addData("x", follower.pose().x());
         telemetry.addData("y", follower.pose().y());
         telemetry.addData("açı", Math.toDegrees(follower.pose().heading()));
         telemetry.addData("hedef görülüyor", Superstructure.vision.tv);
+        telemetry.addData("görülen tag'ler", Superstructure.vision.allTagIds); // 17 Ara
+        telemetry.addData("son tag kontrolü", sonTagKontrolu);
         telemetry.addData("VO", Superstructure.localizer.durum());
         telemetry.addData("VO ölçüm", Superstructure.localizer.olcumOzet());
         telemetry.addData("kilitli", Superstructure.isLocked());
         telemetry.addData("RPM", Superstructure.flywheel.getShooterRPM());
+        AtisKayit.goster(telemetry); // 16 Ara: Limelight'lı atış kaydı
         telemetry.update();
+
+        // Panels Graph için (sadece "isim: sayı" satırlarını çizer)
+        TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
+        panels.addData("RPM", Superstructure.flywheel.getShooterRPM());
+        panels.addData("Hedef RPM", Superstructure.flywheel.getTarget());
+        panels.addData("Motor gucu", Superstructure.flywheel.getPower());
+        panels.addData("Batarya V", Superstructure.flywheel.getBatteryVoltage());
+        panels.addData("Takviye", Superstructure.flywheel.isBoosting() ? 1 : 0);
+        panels.addData("sure", otonomSaati.seconds());
+        panels.update();
     }
 
     private static double aciFarki(double a, double b) {

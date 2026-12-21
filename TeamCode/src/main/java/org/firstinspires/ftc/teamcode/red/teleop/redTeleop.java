@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.red.teleop;
 
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import com.bylazar.telemetry.PanelsTelemetry;
 import com.bylazar.telemetry.TelemetryManager;
 import com.pedropathing.drivetrain.DrivePowers;
@@ -24,7 +25,7 @@ public class redTeleop extends OpMode {
     private TelemetryManager panels;
     private Follower follower;
     private static final double driveSpeed = 0.9;
-    private static final double turnSpeed = 0.67;
+    private static final double turnSpeed = 0.70;
     private double headingOffset = 0;
     public TimeDelayedBoolean manualModeTimer = new TimeDelayedBoolean();
     public Toggle manualModeTrigger = new Toggle(false);
@@ -32,26 +33,39 @@ public class redTeleop extends OpMode {
     //public Toggle intakeArmTrigger =new Toggle(false);
     private boolean lastArmCombo = false;
 
+    /**
+     * 17 Ara: Kırmızı ittifak ise true. blueTeleop bu sınıfı kullanır ve sadece bunu false yapar
+     * (otonomlardaki kirmiziIttifak() gibi): Limelight pipeline 1 (mavi tag'ler) ve mavi ışık. Başka fark yok,
+     * redTeleop'ta yapılan her değişiklik blueTeleop'a da otomatik gelir.
+     */
+    protected boolean kirmiziIttifak() {
+        return true;
+    }
+
+    private Light.Color ittifakRengi() {
+        return kirmiziIttifak() ? Light.Color.RED : Light.Color.BLUE;
+    }
+
     @Override
     public void init() {
         panels = PanelsTelemetry.INSTANCE.getTelemetry();
         follower = Constants.create(hardwareMap);
         Superstructure.init(hardwareMap);
-        Superstructure.vision.setPipeline(0); // kırmızı
+        Superstructure.vision.setPipeline(kirmiziIttifak() ? 0 : 1); // kırmızı = 0, mavi = 1 (otonomlarla aynı)
 
         follower.setPose(OtonomTemel.sonPoz);
         follower.update();
 
-        Superstructure.initLight(Light.Color.RED);
+        Superstructure.initLight(ittifakRengi());
         Superstructure.reset();
-        Superstructure.kirmizi = true;
+        Superstructure.kirmizi = kirmiziIttifak(); // mavi TeleOp'ta false (sepet noktası seçimi)
         // Otonom bu açılışta koştuysa konum biliniyor; koşmadıysa vision konumu sıfırdan bulur.
         Superstructure.localizer.baslat(OtonomTemel.otonomKonumuVar(), false);
     }
 
     @Override
     public void init_loop() {
-        Superstructure.initLight(Light.Color.RED);
+        Superstructure.initLight(ittifakRengi());
     }
 
     @Override
@@ -117,28 +131,40 @@ public class redTeleop extends OpMode {
         Superstructure.periodic();
         Superstructure.write();
 
-        panels.debug("Besleme", BeslemeAyar.ozet());
-        panels.debug("tv", Superstructure.vision.tv);
-        panels.debug("tx", Superstructure.vision.tx);
-        panels.debug("aimTurn", Superstructure.aimTurn);
-        panels.debug("locked", Superstructure.isLocked());
-        panels.debug("RPM", Superstructure.flywheel.getShooterRPM());
-        panels.debug("Kapi bekleme (sn)", Superstructure.getSonBeklemeSn());
-        panels.debug("Motor gucu", Superstructure.flywheel.getPower());
-        panels.debug("Batarya V", Superstructure.flywheel.getBatteryVoltage());
-        panels.debug("Takviye", Superstructure.flywheel.isBoosting() ? 1 : 0);
+        // 16 Ara: robotun dönüş açısı (derece). Saha açısı = Pedro pozu, Sürücü açısı = sıfırlamadan (headingOffset) beri
+
+        panels.addData("Aci (deg)", String.format("%.1f", Math.toDegrees(follower.pose().heading())));
+
+        panels.addData("Surucu aci (deg)", String.format("%.1f", Math.toDegrees(AngleUnit.normalizeRadians(follower.pose().heading() - headingOffset))));
+
+        panels.addData("Besleme", BeslemeAyar.ozet());
+        panels.addData("tv", Superstructure.vision.tv);
+        panels.addData("tx", Superstructure.vision.tx);
+        panels.addData("ty", Superstructure.vision.ty); // 16 Ara: RPM tablosu bu değere göre seçiliyor
+        panels.addData("Mesafe (cm)", Superstructure.vision.tyMesafeCm()); // 16 Ara: ty'den hesaplanan (Vision.MESAFE_*), 0 = tag yok
+        panels.addData("aimTurn", Superstructure.aimTurn);
+        panels.addData("locked", Superstructure.isLocked());
+        panels.addData("RPM", Superstructure.flywheel.getShooterRPM());
+        panels.addData("Hedef RPM", Superstructure.flywheel.getTarget());
+        panels.addData("Kapi bekleme (sn)", Superstructure.getSonBeklemeSn());
+        panels.addData("Kapi acik", Superstructure.isGateReleased() ? 1 : 0);
+        panels.addData("Kilitsiz acti", Superstructure.isSonKilitsizAcma() ? 1 : 0);
+        panels.addData("Motor gucu", Superstructure.flywheel.getPower());
+        panels.addData("Batarya V", Superstructure.flywheel.getBatteryVoltage());
+        panels.addData("Takviye", Superstructure.flywheel.isBoosting() ? 1 : 0);
+        // Vision odometry (main'den, 13 Ara): sadece ölçüm, DUZELTME_ACIK = false iken robotu etkilemez
         Pose poz = follower.pose();
-        panels.debug("VO Pinpoint", String.format(Locale.US, "(%.1f, %.1f) %.0f°",
+        panels.addData("VO Pinpoint", String.format(Locale.US, "(%.1f, %.1f) %.0f°",
                 poz.x(), poz.y(), Math.toDegrees(poz.heading())));
-        panels.debug("VO durum", Superstructure.localizer.durum());
-        panels.debug("VO ölçüm", Superstructure.localizer.olcumOzet());
-        panels.debug("VO sayaç", Superstructure.localizer.sayacOzet());
-        panels.debug("VO tag'ler", Superstructure.localizer.tagOzet());
-        panels.debug("VO HIVE", Superstructure.localizer.hiveOzet());
-        panels.debug("Nişan kaynağı", Superstructure.nisanKaynagi);
+        panels.addData("VO durum", Superstructure.localizer.durum());
+        panels.addData("VO ölçüm", Superstructure.localizer.olcumOzet());
+        panels.addData("VO sayaç", Superstructure.localizer.sayacOzet());
+        panels.addData("VO tag'ler", Superstructure.localizer.tagOzet());
+        panels.addData("VO HIVE", Superstructure.localizer.hiveOzet());
+        panels.addData("Nişan kaynağı", Superstructure.nisanKaynagi);
         double mesafe = Superstructure.hedefMesafesiIn();
-        panels.debug("Hedefe mesafe (in)", Double.isNaN(mesafe) ? "-" : String.format(Locale.US, "%.1f", mesafe));
-        panels.debug("Mesafe->RPM satırı", Double.isNaN(mesafe) ? "-"
+        panels.addData("Hedefe mesafe (in)", Double.isNaN(mesafe) ? "-" : String.format(Locale.US, "%.1f", mesafe));
+        panels.addData("Mesafe->RPM satırı", Double.isNaN(mesafe) ? "-"
                 : String.format(Locale.US, "{%.1f, %.0f},", mesafe, Superstructure.targetRPM()));
         panels.update(telemetry);
     }

@@ -64,6 +64,8 @@ public class WVelocityGroup {
     // bang-bang takviye: > 0 ise hız hedefin bu kadar altındayken tam güç verilir
     private double boostBelow = 0.0;
     private boolean boosting = false;
+    // 16 Ara: takviye sırasında verilecek güç (1.0 = tam güç). Düşük değer = daha az hedef aşımı
+    private double boostPower = 1.0;
 
     // voltage: != 0 ise sabit değer, 0 ise voltageSupplier kullanılır
     private double voltage = 12.0;
@@ -167,7 +169,7 @@ public class WVelocityGroup {
         // Toparlanma takviyesi (bang-bang): hız hedefin boostBelow kadar altındaysa tam güç
         boosting = boostBelow > 0 && enabled && targetVelocity > 0.0
                 && (targetVelocity - velocityScaled) > boostBelow;
-        if (boosting) desiredPower = 1.0;
+        if (boosting) desiredPower = Math.max(desiredPower, boostPower);
 
         desiredPower = Math.max(-1.0, Math.min(1.0, desiredPower));
 
@@ -273,6 +275,12 @@ public class WVelocityGroup {
     /** > 0: hız hedefin bu kadar altına düşünce tam güç (bang-bang takviye). 0: kapalı. */
     public WVelocityGroup setBoostBelow(double velocity) {
         this.boostBelow = velocity;
+        return this;
+    }
+
+    /** Takviye sırasındaki güç (0..1). 1.0 = tam güç. */
+    public WVelocityGroup setBoostPower(double p) {
+        this.boostPower = p;
         return this;
     }
 

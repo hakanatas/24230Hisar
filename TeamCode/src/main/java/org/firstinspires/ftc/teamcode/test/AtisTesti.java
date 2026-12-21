@@ -35,7 +35,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Superstructure;
 @TeleOp(name = "Atis Testi", group = "Test")
 public class AtisTesti extends LinearOpMode {
 
-    public static double TEST_RPM = 1760;
+    public static double TEST_RPM = 1860;
     public static double TETIK_MAX_GUC = 0.7;
     public static double GERI_GUC = -0.4;
     public static double GERI_SN = 0.08;
