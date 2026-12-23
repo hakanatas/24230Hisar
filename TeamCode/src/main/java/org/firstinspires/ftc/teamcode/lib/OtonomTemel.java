@@ -67,6 +67,9 @@ public abstract class OtonomTemel extends LinearOpMode {
      *  kapiliTopFirlat bunları kullanmaz (o Superstructure.PULSE_PRESS_* ile bastırır). */
     public static double OTONOM_ATIS_FEEDER_GUCU = 0.7;
     public static double OTONOM_ATIS_INTAKE_GUCU = 0.6;
+    /** 23 Ara: otonomda atışlar arasında flywheel'in döndüğü hız (TeleOp: Superstructure.ROLANTI_RPM = 1650).
+     *  Atış 2900 RPM olunca 1650'den hızlanmak ~1.1 sn sürüyordu, 2600'den ~0.4 sn (hesap, 12 V). */
+    public static double OTONOM_ROLANTI_RPM = 2600.0;
 
     /** Otonomda robotun son konumu (TeleOp başlangıcında kullanılır). */
     public static Pose sonPoz = new Pose(0, 0, 0);
@@ -193,7 +196,10 @@ public abstract class OtonomTemel extends LinearOpMode {
 
         Superstructure.init(hardwareMap);
         Superstructure.vision.setPipeline(kirmiziIttifak() ? 0 : 1);
+        // TeleOp'un grup ayarı (vision ortak nesne) otonoma taşınmasın: otonom eskisi gibi ham tx/ty
+        Superstructure.vision.setTargetGroups("");
         Superstructure.reset();
+        Superstructure.flywheelIdleRPM = OTONOM_ROLANTI_RPM; // reset'ten SONRA olmalı (reset TeleOp değerini yazar)
         Superstructure.manualMode = false;
         Superstructure.kirmizi = kirmiziIttifak();
         // Vision odometry: başlangıç konumu biliniyor; otonomda sadece robot dururken düzeltilir

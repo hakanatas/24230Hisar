@@ -15,7 +15,7 @@ import org.firstinspires.ftc.teamcode.lib.OtonomTemel;
 public class redTipFlower extends OtonomTemel {
 
     /** Atış hızı. 17 Ara LL kaydı: 3 atışta da tablo 1780 seçti (139-148 cm). Kısa düşerse artır, uzun giderse azalt. */
-    private static final double YAKIN_RPM = 1820;
+    private static final double YAKIN_RPM = 2900; // 23 Ara: yeni flywheel, 1820 -> 2900.
     /** Kapılı atışta ilk top atıldıktan sonra kaç sn atılsın. Son top kalıyorsa artır, robot boş bekliyorsa azalt. */
     private static final double KAPILI_ATIS_SN = 1.7; // 18 Ara: TeleOp gibi atış denendi, kapılıya geri dönüldü (mavideki gibi 1.7)
 
@@ -33,7 +33,7 @@ public class redTipFlower extends OtonomTemel {
     protected void otonom() {
         // 1. atış: (40,18)'den. 17 Ara LL kaydı: tam merkez 64.3° (robot 64.4°, tx +0.1)
         konumaGit(40,10,67.3);
-        teleopGibiTopFirlat(1820,2.4);
+        teleopGibiTopFirlat(2900,2.4);
         // Flower'dan top al
         konumaGit(25,48,180);
         aciyaDon(180);
@@ -49,14 +49,14 @@ public class redTipFlower extends OtonomTemel {
         if (ulastiMi()) {
             // Tag gördü: (40,18)'den bir atış daha, sonra (35,118)'de top al
             konumaGit(40,10,67.3);
-            teleopGibiTopFirlat(1820,2);
+            teleopGibiTopFirlat(2900,2);
             konumaGit(35,48,90);
             konumaGit(35,118,90);
         } else {*/
             // Tag görmedi: (40,124)'ten at, sonra (48,118)'de top al
             aciyaDon(299);
             konumaGit(34,127,299).hiz(0.85);
-            teleopGibiTopFirlat(1820,2);
+            teleopGibiTopFirlat(2900,2);
             aciyaDon(90);
       //  }
         // İki yolda da aynı: top al, (40,124)'ten at, park et
@@ -65,7 +65,7 @@ public class redTipFlower extends OtonomTemel {
         kolKaldir();
         konumaGit(34,127,299);   // 17 Ara LL kaydı: tam merkez 295.4° (robot 296.6°, tx +1.2)
         intakeDurdur();            // intake atış noktasına kadar çalışsın, toplar iyice otursun
-        teleopGibiTopFirlat(1820,2);
+        teleopGibiTopFirlat(2900,2);
         parket();
     }
 

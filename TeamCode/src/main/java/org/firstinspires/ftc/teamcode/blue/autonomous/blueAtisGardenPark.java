@@ -16,7 +16,7 @@ public class blueAtisGardenPark extends OtonomTemel {   // 17 Ara: redTipGarden'
     // topFirlat hızları (RPM). Başlangıç değerleri yarışmadaki RPM tablosundan (Constant.kRPMMap):
     // uzak atış 1845, yakın atış 1740 (10 Ara kV düzeltmesi: eski 1780 / 1680 ile aynı gerçek hız). Toplar kısa düşerse artır, uzun giderse azalt.
     private static final double UZAK_RPM  = 1830;  // 16 Ara: -100 (redTipFlower ile aynı düşüş). 15 Ara: 1930
-    private static final double YAKIN_RPM = 1820;  // 16 Ara: redTipFlower hızı (1880 idi)
+    private static final double YAKIN_RPM = 2900; // 23 Ara: yeni flywheel, 1820 -> 2900. 16 Ara: redTipFlower hızı (1880 idi)
     private static final double ORTA_RPM  = (YAKIN_RPM+ UZAK_RPM) / 2;  // başlangıçtan (56, 10) atış
 
 
@@ -41,7 +41,7 @@ public class blueAtisGardenPark extends OtonomTemel {   // 17 Ara: redTipGarden'
                 // Tag gördü: (40,18)'den at, (6,18)'de top al, (40,18)'den tekrar at
                 ilkAtisBasi = gecenSure();   // 17 Ara: ilk atış şimdi başlıyor
                 bekle(0.5);
-                teleopGibiTopFirlat(1820,2);   // kapılı atış (18 Ara: TeleOp gibi atış denendi, geri alındı)
+                teleopGibiTopFirlat(2900,2);   // kapılı atış (18 Ara: TeleOp gibi atış denendi, geri alındı)
                 konumaGit(40,18,67);
                 aciyaDon(270);
                 konumaGit(8,18,270,1).hiz(1);
@@ -51,7 +51,7 @@ public class blueAtisGardenPark extends OtonomTemel {   // 17 Ara: redTipGarden'
                 //atış için konuma gidiyor
                 konumaGit(40,11,67,2).hiz(1);
                 intakeDurdur();
-                teleopGibiTopFirlat(1820,2);  // kapılı atış (18 Ara: TeleOp gibi atış denendi, geri alındı)
+                teleopGibiTopFirlat(2900,2);  // kapılı atış (18 Ara: TeleOp gibi atış denendi, geri alındı)
                 konumaGit(10,93,0).hiz(1);
 
             } else {

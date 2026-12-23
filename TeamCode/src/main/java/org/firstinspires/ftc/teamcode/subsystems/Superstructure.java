@@ -57,7 +57,10 @@ public class Superstructure {
     public static boolean flywheelIdleMode = true;
     /** TeleOp'ta 2. kolun D-pad yukarı/aşağısı ile eklenen RPM farkı (RPM tablosuna ve manuel RPM'e eklenir). Her OpMode başında 0'lanır. */
     public static double RPM_OFFSET = 0.0;
-    public static double flywheelIdleRPM = 1650.0; // 15 Ara: +100 (1550 idi)
+    /** TeleOp'ta atış yokken flywheel'in döndüğü hız. Otonomun rölantisi ayrı: OtonomTemel.OTONOM_ROLANTI_RPM. */
+    public static double ROLANTI_RPM = 1650.0; // 15 Ara: +100 (1550 idi)
+    /** Şu an geçerli rölanti. Her OpMode başında (reset) ROLANTI_RPM olur, otonom kendi değerini yazar. */
+    public static double flywheelIdleRPM = ROLANTI_RPM;
 
     // Limelight basit P-nişan (yarışma TeleOp'ları ve OtonomTemel)
     public static double aimTurn = 0.0;
@@ -206,6 +209,7 @@ public class Superstructure {
         light.reset();
         vision.reset();
         flywheelIdleMode = true;
+        flywheelIdleRPM = ROLANTI_RPM; // otonomun yüksek rölantisi TeleOp'a taşınmasın
         PULSE_MODE = false; // kapılı atış sadece otonomda (OtonomTemel atış sırasında açar); TeleOp hep seri besler
         RPM_OFFSET = 0.0; // TeleOp'ta D-pad ile yapılan RPM ayarı bir sonraki OpMode'a taşınmasın
         isShooting = false;

@@ -19,6 +19,7 @@ import org.firstinspires.ftc.teamcode.lib.Toggle;
 import org.firstinspires.ftc.teamcode.subsystems.Superstructure;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.light.Light;
+import org.firstinspires.ftc.teamcode.subsystems.vision.Vision;
 
 @TeleOp(name = "redTeleop")
 public class redTeleop extends OpMode {
@@ -52,6 +53,8 @@ public class redTeleop extends OpMode {
         follower = Constants.create(hardwareMap);
         Superstructure.init(hardwareMap);
         Superstructure.vision.setPipeline(kirmiziIttifak() ? 0 : 1); // kırmızı = 0, mavi = 1 (otonomlarla aynı)
+        // 21 Ara: tek tag yerine kendi 4'lü tag grubunun ortasına nişan (eksik tag'de çift/doğru tahmini)
+        Superstructure.vision.setTargetGroups(kirmiziIttifak() ? Vision.RED_TAG_GROUPS : Vision.BLUE_TAG_GROUPS);
 
         follower.setPose(OtonomTemel.sonPoz);
         follower.update();
@@ -140,6 +143,7 @@ public class redTeleop extends OpMode {
         panels.addData("Besleme", BeslemeAyar.ozet());
         panels.addData("tv", Superstructure.vision.tv);
         panels.addData("tx", Superstructure.vision.tx);
+        panels.addData("Nişan tag'leri", Superstructure.vision.tagIds); // örn. "31,32 (çift)" ya da "30,31 (tahmin)"
         panels.addData("ty", Superstructure.vision.ty); // 16 Ara: RPM tablosu bu değere göre seçiliyor
         panels.addData("Mesafe (cm)", Superstructure.vision.tyMesafeCm()); // 16 Ara: ty'den hesaplanan (Vision.MESAFE_*), 0 = tag yok
         panels.addData("aimTurn", Superstructure.aimTurn);

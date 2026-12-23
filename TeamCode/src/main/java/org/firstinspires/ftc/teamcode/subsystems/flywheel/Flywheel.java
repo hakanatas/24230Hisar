@@ -18,6 +18,18 @@ import org.firstinspires.ftc.teamcode.wrappers.WVelocityGroup;
 @Configurable
 public class Flywheel extends WSubsystem {
     /**
+     * false: iki motor birden çalışır. true: sadece masterShooterMotor çalışır, slave'e hiç güç verilmez
+     * (Robot Configuration'da olmasa da olur). TÜM OpMode'lar için geçerli. KS / KV buna göre kendiliğinden seçilir.
+     */
+    public static final boolean TEK_MOTOR = true;
+    /**
+     * Flywheel'in dönüş yönü. true: master ters, slave ileri. false: master ileri, slave ters.
+     * İki motor her zaman birbirinin tersi yöndedir. 22 Ara: false ters döndürüyordu -> true.
+     * 23 Ara: kayış değişiminden sonra tek motorla true ters döndürdü -> false.
+     */
+    public static final boolean MASTER_TERS = false;
+
+    /**
      * Toparlanma takviyesi (bang-bang): hız hedefin BOOST_BELOW_RPM kadar altına düşünce motora TAM GÜÇ verilir,
      * hedefe yaklaşınca normal PID + ileri besleme devam eder. Panels'ten aç/kapa: Configurables > Flywheel.
      */
@@ -32,13 +44,13 @@ public class Flywheel extends WSubsystem {
     // Her döngüde uygulanır: Panels > Configurables > Flywheel'den canlı değiştirilebilir.
     // Ayar için: test/FlywheelPIDFAyar OpMode'u. İyi değeri bulunca BURAYA yaz.
     /** Sürtünmeyi yenmek için sabit volt. */
-    public static double KS = 2.19; // 15 Ara: flywheel ağırlığı değişti, PIDF testi ölçümü (eski 0.0004)
+    public static double KS = TEK_MOTOR ? 1.3415 : 1.1554; // 23 Ara: tek motor, yeni kayış, doğru yön, otomatik ayar 2500 RPM (ters yönde: 1.2371; eski kayışla: 2.0788; eski flywheel: 2.19)
     /** Her 1 RPM için volt (hedef hızı tutmak için gereken ana güç). */
-    public static double KV = 0.003346; // 15 Ara: PIDF testi ölçümü, R²=0.998 (eski 0.00476 -> 1780'de ~0.3 V fazla veriyordu)
+    public static double KV = TEK_MOTOR ? 0.003059 : 0.002987; // 23 Ara: aynı ayar, R²=0.999 (ters yönde: 0.003148; eski flywheel: 0.003346)
     /** İvme için volt (kullanılmıyor). */
     public static double KA = 0.0;
     /** Hız hatası (RPM) başına volt: düşünce ne kadar sert toparlasın. */
-    public static double KP = 0.03; // 15 Ara basamak testi: yerleşme 0.11 sn, oturma hatası +4 RPM -> değiştirilmedi
+    public static double KP = TEK_MOTOR ? 0.0368 : 0.03; // 23 Ara: aynı ayar, 200 RPM düşüşü 0.21 sn'de topluyor, aşma 16 RPM (ters yönde: 0.0188). İki motor: ayarlanmadı, eski değer
     public static double KI = 0.0;
     public static double KD = 0.0;
 
@@ -52,18 +64,27 @@ public class Flywheel extends WSubsystem {
     @Override
     public void init(HardwareMap hardwareMap) {
         masterShooterMotor = hardwareMap.get(DcMotorEx.class,"masterShooterMotor"); //s1
-        slaveShooterMotor = hardwareMap.get(DcMotorEx.class,"slaveShooterMotor"); //s2
+        slaveShooterMotor = TEK_MOTOR
+                ? hardwareMap.tryGet(DcMotorEx.class,"slaveShooterMotor") // yoksa null, hata vermez
+                : hardwareMap.get(DcMotorEx.class,"slaveShooterMotor"); //s2
 
-        masterShooterMotor.setDirection(DcMotorSimple.Direction.FORWARD);
-        slaveShooterMotor.setDirection(DcMotorSimple.Direction.REVERSE);
-
+        // Encoder'ın işareti motor yönüyle birlikte döner: ileri güç her zaman artı RPM okur.
+        DcMotorSimple.Direction masterYon = MASTER_TERS
+                ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD;
+        masterShooterMotor.setDirection(masterYon);
         masterShooterMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        slaveShooterMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+
+        if (slaveShooterMotor != null) {
+            slaveShooterMotor.setDirection(masterYon.inverted());
+            slaveShooterMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT); // hâlâ takılıysa fren yapmasın
+        }
 
         encoder = new WEncoder(new MotorEx(hardwareMap, "masterShooterMotor").encoder);
 
         VoltageSensor vs = hardwareMap.voltageSensor.iterator().next();
-        VelocityController = new WVelocityGroup(encoder,masterShooterMotor,slaveShooterMotor)
+        VelocityController = (TEK_MOTOR
+                ? new WVelocityGroup(encoder,masterShooterMotor)
+                : new WVelocityGroup(encoder,masterShooterMotor,slaveShooterMotor))
                 .setVoltageSupplier(vs::getVoltage)
                 .setVoltage(0)
                 .setVoltageReadInterval(0.05) // atış sırasındaki voltaj düşüşünü hızlı takip et (önce 0.25 s)
