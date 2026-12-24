@@ -15,14 +15,14 @@ import java.util.Locale;
  *                     En hızlı toparlananlar arasından EN KÜÇÜK KP seçilir (güvenli taraf).
  *  3) İNCE AYAR     : seçilen KP ile kalan hız hatası ölçülür, KS bununla düzeltilir ve sonuç tekrar ölçülür.
  *
- * Hız 28.6 RPM'lik basamaklarla okunduğu için bütün ölçümler ortalama alınarak yapılır.
+ * Hız 42.9 RPM'lik basamaklarla (oran 1/1) okunduğu için bütün ölçümler ortalama alınarak yapılır.
  */
 public class FlywheelOtoAyar {
 
     /** İleri besleme ölçümünde verilen voltajlar. Bataryanın veremeyeceği voltaj atlanır. */
-    public static double[] VOLTLAR = {4.0, 5.5, 7.0, 8.5, 10.0};
+    public static double[] VOLTLAR = {4.0, 5.5, 7.0, 8.5}; // 24 Ara: 10 V çıkarıldı, 1/1 oranda ~3900 RPM'e çıkarıyordu (8.5 V: ~3200)
     /** İlk voltajda bekleme (sn). Sonrakilerde ölçülen tau'ya göre (4.5 x tau) beklenir. */
-    public static double ILK_OTURMA_SN = 5.0;
+    public static double ILK_OTURMA_SN = 7.5; // 24 Ara: 5.0 idi, 1/1 oranda flywheel motora daha ağır geliyor (tau ~1.5 sn)
     public static double OLCUM_SN = 1.0;
     /** Top düşüşünü taklit eden hız farkı (RPM). */
     public static double DUSUS_RPM = 200;
@@ -32,9 +32,9 @@ public class FlywheelOtoAyar {
     public static double ALT_SN = 1.3, UST_SN = 1.8;
     public static int TEKRAR = 3;
     /** Oturduğu hızın bu kadar yakınına gelip orada kalınca "toparlandı" (RPM). */
-    public static double YERLESME_TOL = 30;
+    public static double YERLESME_TOL = 45; // 24 Ara: 30 idi (hız basamağı 28.6 -> 42.9 RPM)
     /** Bu kadar aşan ya da oturduktan sonra bu kadar titreyen (standart sapma) KP reddedilir (RPM). */
-    public static double ASMA_SINIR = 45, TITREME_SINIR = 24;
+    public static double ASMA_SINIR = 60, TITREME_SINIR = 33; // 24 Ara: 45 / 24 idi (hız basamağı büyüdü, iyi KP'yi reddediyordu)
 
     public enum Asama { ILERI_BESLEME, KP_ARAMA, INCE_AYAR, DOGRULAMA, BITTI, HATA }
 

@@ -30,6 +30,13 @@ public class Flywheel extends WSubsystem {
     public static final boolean MASTER_TERS = false;
 
     /**
+     * Kayış/dişli oranı: motordaki diş / flywheel'deki diş. Encoder motorda, flywheel RPM bununla hesaplanır.
+     * Oran değişince BURAYI değiştir, sonra test/FlywheelPIDFAyar'da X'i yeniden yap (KS/KV/KP orana bağlı).
+     * 24 Ara: 2/3 -> 1/1. Hız artık 42.9 RPM'lik basamaklarla okunuyor (2/3'te 28.6 idi).
+     */
+    public static final double ORAN = 1.0;
+
+    /**
      * Toparlanma takviyesi (bang-bang): hız hedefin BOOST_BELOW_RPM kadar altına düşünce motora TAM GÜÇ verilir,
      * hedefe yaklaşınca normal PID + ileri besleme devam eder. Panels'ten aç/kapa: Configurables > Flywheel.
      */
@@ -44,13 +51,13 @@ public class Flywheel extends WSubsystem {
     // Her döngüde uygulanır: Panels > Configurables > Flywheel'den canlı değiştirilebilir.
     // Ayar için: test/FlywheelPIDFAyar OpMode'u. İyi değeri bulunca BURAYA yaz.
     /** Sürtünmeyi yenmek için sabit volt. */
-    public static double KS = TEK_MOTOR ? 1.3415 : 1.1554; // 23 Ara: tek motor, yeni kayış, doğru yön, otomatik ayar 2500 RPM (ters yönde: 1.2371; eski kayışla: 2.0788; eski flywheel: 2.19)
+    public static double KS = TEK_MOTOR ? 1.2398 : 1.1554; // 24 Ara: tek motor, oran 1/1, otomatik ayar 2950 RPM (oran 2/3: 2950 RPM: 1.5698; 2900 RPM: 1.6527; 23 Ara 2500 RPM: 1.3415; eski kayışla: 2.0788; eski flywheel: 2.19)
     /** Her 1 RPM için volt (hedef hızı tutmak için gereken ana güç). */
-    public static double KV = TEK_MOTOR ? 0.003059 : 0.002987; // 23 Ara: aynı ayar, R²=0.999 (ters yönde: 0.003148; eski flywheel: 0.003346)
+    public static double KV = TEK_MOTOR ? 0.002197 : 0.001991; // 24 Ara: aynı ayar, R²=0.999 (iki motor: 2/3 orandaki 0.002987 x 2/3) (oran 2/3: 2950 RPM: 0.003023; 2900 RPM: 0.003071; 23 Ara 2500 RPM: 0.003059; eski flywheel: 0.003346)
     /** İvme için volt (kullanılmıyor). */
     public static double KA = 0.0;
     /** Hız hatası (RPM) başına volt: düşünce ne kadar sert toparlasın. */
-    public static double KP = TEK_MOTOR ? 0.0368 : 0.03; // 23 Ara: aynı ayar, 200 RPM düşüşü 0.21 sn'de topluyor, aşma 16 RPM (ters yönde: 0.0188). İki motor: ayarlanmadı, eski değer
+    public static double KP = TEK_MOTOR ? 0.0323 : 0.02; // 24 Ara: aynı ayar, 200 RPM düşüşü 0.21 sn'de topluyor, aşma 11 RPM (iki motor: 0.03 x 2/3) (oran 2/3: 2950 RPM: 0.0226; 2900 RPM: 0.0206; 23 Ara 2500 RPM: 0.0368). İki motor: ayarlanmadı, eski değer
     public static double KI = 0.0;
     public static double KD = 0.0;
 
@@ -85,6 +92,7 @@ public class Flywheel extends WSubsystem {
         VelocityController = (TEK_MOTOR
                 ? new WVelocityGroup(encoder,masterShooterMotor)
                 : new WVelocityGroup(encoder,masterShooterMotor,slaveShooterMotor))
+                .setVelocityScaling(60.0 / 28.0 * ORAN) // tick/sn -> flywheel RPM
                 .setVoltageSupplier(vs::getVoltage)
                 .setVoltage(0)
                 .setVoltageReadInterval(0.05) // atış sırasındaki voltaj düşüşünü hızlı takip et (önce 0.25 s)

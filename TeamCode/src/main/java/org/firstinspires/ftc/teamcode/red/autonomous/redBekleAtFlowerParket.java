@@ -26,8 +26,8 @@ public class redBekleAtFlowerParket extends OtonomTemel {
            bekle(0.5);
            konumaGit(34,133,299);
            bekle(1);// ulastiMi() true = tag görüldü
-        //   kapiliTopFirlat(2900, 2.5); // 17 Ara: kapılı atış (toplar tek tek, redTipFlower gibi). Tek tek gittiği için süre 1.5 -> 2.5
-          teleopGibiTopFirlat(2900,2);
+        //   kapiliTopFirlat(2950, 2.5); // 17 Ara: kapılı atış (toplar tek tek, redTipFlower gibi). Tek tek gittiği için süre 1.5 -> 2.5
+          teleopGibiTopFirlat(2950,2);
            // FLOWER ÖNÜNE GİDİP TOPLARI ALIYORUZ
            konumaGit(48,123,299);
            konumaGit(48,118,90);
@@ -42,7 +42,7 @@ public class redBekleAtFlowerParket extends OtonomTemel {
            bekle(0.25);
            intakeDurdur();            // intake atış noktasına kadar çalışsın, toplar iyice otursun
            kolKaldir();
-           teleopGibiTopFirlat(2900,2);
+           teleopGibiTopFirlat(2950,2);
            konumaGit(10,120,0);
        }
        else {

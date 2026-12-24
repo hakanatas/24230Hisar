@@ -13,7 +13,7 @@ import java.util.Locale;
  * sayılabilmesi için hızın önce dipten YUKSELIS_ESIK kadar çıkması gerekir. Hedefe tam dönmesi gerekmez, böylece
  * art arda gelen toplar da ayrı sayılır.
  *
- * Hız 28.6 RPM'lik basamaklarla okunuyor (20 tick/sn), 1-2 basamak titreme normal. Bu yüzden önce ORTALAMA_SN'lik
+ * Hız 42.9 RPM'lik basamaklarla okunuyor (20 tick/sn, oran 1/1), 1-2 basamak titreme normal. Bu yüzden önce ORTALAMA_SN'lik
  * ortalama alınır ve sadece HIZLI düşüşe bakılır (yavaş dalgalanma top değildir).
  */
 public class TopSayaci {

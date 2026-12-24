@@ -50,8 +50,8 @@ public class WVelocityGroup {
     private double kA = 0.0;
     private double constantFF = 0.0;
 
-    // scaling: ticks/s -> flywheel RPM (28 CPR, 2:3 step-up)
-    private double velocityScaling = (1.0 / 28.0) * 60.0 * (2.0 / 3.0);
+    // scaling: ticks/s -> MOTOR RPM (28 CPR). Kayış/dişli oranı setVelocityScaling ile verilir (Flywheel.ORAN)
+    private double velocityScaling = (1.0 / 28.0) * 60.0;
 
     // accel
     private double prevVelScaled = 0.0;

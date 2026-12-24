@@ -17,6 +17,7 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -25,7 +26,7 @@ import java.util.Locale;
 /*
  * FLYWHEEL PIDF AYARI (flywheel ağırlığı / dişlisi / motor sayısı değişince). Robot SÜRÜLMEZ.
  *
- *  1) X (çarpı)  : OTOMATİK AYAR (~90 sn). Robotta top OLMASIN. KS, KV ve KP'yi kendisi bulur ve uygular.
+ *  1) X (çarpı)  : OTOMATİK AYAR (~100 sn). Robotta top OLMASIN. KS, KV ve KP'yi kendisi bulur ve uygular.
  *                  Bitince ekranda "KODA YAZILACAK" satırı çıkar. Nasıl çalıştığı: lib/FlywheelOtoAyar.
  *                  ATIS_RPM için ayar yapar: önce R2 / L2 ile atış hızını seç. Yarıda kesilirse eski değerler döner.
  *
@@ -51,7 +52,7 @@ import java.util.Locale;
 @TeleOp(name = "Flywheel PIDF Ayar", group = "Test")
 public class FlywheelPIDFAyar extends LinearOpMode {
 
-    public static double ATIS_RPM = 2900; // 23 Ara: toplu testte bulunan atış hızı (22 Ara: 1880 -> 2500, yeni flywheel'de toplar yavaş çıkıyordu)
+    public static double ATIS_RPM = 2950; // 24 Ara: toplu testte 2900 kısa kaldı, 2950 daha iyi (22 Ara: 1880 -> 2500, yeni flywheel'de toplar yavaş çıkıyordu)
     /** R2 / L2'ye her basışta ATIS_RPM ne kadar değişsin ve sınırları. */
     public static double RPM_ADIM = 50;
     public static double RPM_EN_AZ = 1000, RPM_EN_COK = 3300; // 23 Ara: 3000 idi, uzak atış denenebilsin
@@ -59,6 +60,8 @@ public class FlywheelPIDFAyar extends LinearOpMode {
     public static double GUC_ADIM = 0.05;
     public static double ROLANTI_RPM = 1650;
     public static double ADIM_SN = 3.0;
+    /** Ekrandaki ortalama RPM kaç saniyenin ortalaması (sadece gösterim, kontrolü etkilemez). */
+    public static double ORTALAMA_SN = 0.5;
     public static double KP_ADIM = 0.005;
     public static double KV_ADIM = 0.00005;
     /** 200 RPM'lik düşüşten toparlanma: bunun altı iyi, ikincisinin üstü yavaş (sn). */
@@ -78,7 +81,7 @@ public class FlywheelPIDFAyar extends LinearOpMode {
         boolean[] ayarOnce = new boolean[6];
 
         telemetry.addLine("Flywheel PIDF ayarı hazır. Robot sürülmez.");
-        telemetry.addData("Motor", Flywheel.TEK_MOTOR ? "TEK (master)" : "İKİ (master + slave)");
+        telemetry.addData("Motor", "%s, oran %.2f", Flywheel.TEK_MOTOR ? "TEK (master)" : "İKİ (master + slave)", Flywheel.ORAN);
         telemetry.addLine("X: OTOMATİK AYAR (top olmasın) | O: kontrol | Üçgen: topla test | Kare: dur");
         telemetry.update();
         waitForStart();
@@ -98,9 +101,17 @@ public class FlywheelPIDFAyar extends LinearOpMode {
         boolean sonAtiyor = false;
         double atisBirakma = 0; // R1'in bırakıldığı an (atış saatiyle)
 
+        // Ekrandaki anlık hız 42.9 RPM'lik basamaklarla okunuyor, sabit hızda bile ~100 RPM zıplar. Gerçek hız: bu ortalama
+        ArrayDeque<double[]> sonHizlar = new ArrayDeque<>(); // {t, rpm}
+        ElapsedTime ortSaati = new ElapsedTime();
+
         while (opModeIsActive()) {
             Superstructure.read();
             double rpm = Superstructure.flywheel.getShooterRPM();
+            sonHizlar.addLast(new double[]{ortSaati.seconds(), rpm});
+            while (ortSaati.seconds() - sonHizlar.peekFirst()[0] > ORTALAMA_SN && sonHizlar.size() > 1) sonHizlar.removeFirst();
+            double ortRpm = 0;
+            for (double[] h : sonHizlar) ortRpm += h[1] / sonHizlar.size();
             double t = modSaati.seconds();
             donguMs += 0.05 * (donguSaati.milliseconds() - donguMs);
             donguSaati.reset();
@@ -232,20 +243,21 @@ public class FlywheelPIDFAyar extends LinearOpMode {
 
             // ---------------- ekran ----------------
             telemetry.addData("Mod", mod);
-            telemetry.addData("Hedef / gerçek RPM", "%.0f / %.0f", Superstructure.flywheel.getTarget(), rpm);
+            telemetry.addData("Hedef / ORTALAMA RPM", "%.0f / %.0f   (anlık %.0f)", Superstructure.flywheel.getTarget(), ortRpm, rpm);
 
             if (mod == Mod.OTOMATIK) {
                 telemetry.addData("OTOMATİK AYAR", oto.ilerleme());
-                telemetry.addData("Geçen süre", "%.0f / ~90 sn  (Kare: iptal)", t);
+                telemetry.addData("Geçen süre", "%.0f / ~100 sn  (Kare: iptal)", t);
                 for (FlywheelOtoAyar.Olcum o : oto.denemeler) telemetry.addLine("  " + o.ozet());
             } else {
-                if (oto != null) otoSonucuYaz();
+                // X sonucu sadece dururken görünsün: O / Üçgen'de kendi satırlarını ekranın altına itiyordu (Kare: geri gelir)
+                if (oto != null && mod == Mod.BOS) otoSonucuYaz();
                 telemetry.addData("ATIŞ RPM (R2/L2)", "%.0f", ATIS_RPM);
                 telemetry.addData("KS / KV / KP", "%.4f / %.6f / %.4f", Flywheel.KS, Flywheel.KV, Flywheel.KP);
                 telemetry.addData("Feeder / intake (sağ/sol çubuk)", "%.2f / %.2f",
                         Superstructure.FEED_FEEDER_POWER, Superstructure.feedIntakePower());
             }
-            telemetry.addData("Motor", "%s, güç %.2f, %.2f V%s", Flywheel.TEK_MOTOR ? "TEK" : "İKİ", Superstructure.flywheel.getPower(),
+            telemetry.addData("Motor", "%s, oran %.2f, güç %.2f, %.2f V%s", Flywheel.TEK_MOTOR ? "TEK" : "İKİ", Flywheel.ORAN, Superstructure.flywheel.getPower(),
                     Superstructure.flywheel.getBatteryVoltage(), Superstructure.flywheel.isBoosting() ? "  (TAKVİYE)" : "");
             telemetry.addData("Döngü / takviye", "%.0f ms / %s", donguMs, Flywheel.BOOST_ENABLED ? "AÇIK" : "kapalı");
 

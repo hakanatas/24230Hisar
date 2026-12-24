@@ -85,7 +85,7 @@ public class Superstructure {
     public static double PRESS_SEC = 0.3;
     // KAPI AÇMA KURALI (14 Ara): kapı, hız hedefe gerçekten oturunca açılır (hızlanırken değil).
     /** Kapının açılması için hız hedefin bu kadar (RPM) yakınında olmalı. Seri atışta besleme toleransı ayrı (Flywheel.HIZ_TOLERANS_RPM). */
-    public static double KAPI_ACMA_TOL_RPM = 25.0;
+    public static double KAPI_ACMA_TOL_RPM = 40.0; // 24 Ara: 25 idi. Oran 1/1'de hız 42.9 RPM'lik basamaklarla okunuyor, 25 içinde duramıyordu
     /** Hız bu süre boyunca (sn) KAPI_ACMA_TOL_RPM içinde kalmalı. */
     public static double KAPI_ACMA_STABIL_SN = 0.15;
     /** Güvenlik: bastırma başladıktan bu kadar (sn) sonra hâlâ açılmadıysa, normal tolerans (75) içindeyse yine aç. */
